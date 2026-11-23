@@ -1,1 +1,62 @@
-# PhotoCleaner
+# 사진 정리 앱 (PhotoCleaner)
+
+Android 기기에 저장된 사진을 **중복·유사 사진 기준으로 비교·분석**하고, **미리보기 후 확인 삭제**하는 네이티브 앱입니다.
+
+## 기능
+
+- MediaStore로 기기 내 이미지 읽기 (최대 1,500장)
+- 완전 중복 감지: 파일 전체 SHA-256 해시 비교
+- 유사 사진 감지: 9x8 차분 해시(dHash)의 해밍 거리 비교 (기본 임계값 5)
+- EXIF 분석: 카메라 모델, 촬영 시각, GPS 좌표, ISO, 조리개, 노출
+- 그룹별 미리보기 → 사진 선택 → 확인 대화상자 → 삭제
+- Android 11(API 30)+에서는 `MediaStore.createDeleteRequest`로 시스템 삭제 확인 창 사용
+- 해시/EXIF 결과를 DataStore에 캐시 → 파일이 바뀌지 않으면 재스캔 시 재계산 생략
+- 파일명 검색, 완전중복/유사 필터, 앨범(폴더) 필터, 최신순/용량순/이름순 정렬
+- 삭제 성공·실패 기록을 앱에서 확인 가능 (최근 100건)
+
+## 빌드 방법
+
+1. Android Studio를 설치합니다: https://developer.android.com/studio
+2. Android Studio에서 **File → Open** → 이 폴더(`PhotoCleaner`) 선택
+3. Gradle 동기화 후 **Build → Generate Signed Bundle / APK** 또는 실행 버튼으로 기기에 설치
+
+> 이 작업 환경에는 Java/Gradle/Android SDK가 없어 컴파일 검증은 하지 못했습니다.
+> Android Studio에서 열어 동기화하면서 오류가 나면 알려주세요.
+>
+> `gradle-wrapper.jar` 파일은 포함하지 않았습니다. Android Studio가 wrapper 오류를 내면
+> `gradle/wrapper` 폴더를 지우고 다시 동기화(또는 `gradle wrapper` 실행)하면 됩니다.
+
+## 모바일에서 빌드하기 (GitHub Actions)
+
+PC에 Android Studio가 없어도 **폰 브라우저만으로 APK**를 받을 수 있습니다.
+
+1. GitHub에 새 저장소를 만들고 이 `PhotoCleaner` 폴더 전체를 업로드합니다.
+2. 저장소의 **Actions** 탭 → 왼쪽의 **Build Android APK** → **Run workflow**를 누릅니다.
+   (`main`/`master`에 push해도 자동으로 빌드됩니다.)
+3. 빌드가 끝나면 실행 결과 페이지의 **Artifacts → photo-cleaner-debug**를 눌러 ZIP을 다운로드합니다.
+4. ZIP 안의 `app-debug.apk`를 폰으로 옮겨 설치합니다.
+   - 설치 시 "출처를 알 수 없는 앱" 허용을 켜야 합니다.
+
+> 이 워크플로는 `gradle-wrapper.jar` 없이 동작하도록 `gradle 8.7`을 직접 설치해 빌드합니다.
+
+## 테스트
+
+```bash
+./gradlew test      # JVM 단위 테스트: HashUtil, Grouping
+```
+
+Android 클래스 없이 검증할 수 있도록 `Grouping`은 제네릭으로 구현되어 있습니다.
+
+## 권한
+
+- Android 13+: `READ_MEDIA_IMAGES`
+- Android 12 이하: `READ_EXTERNAL_STORAGE`
+- Android 9 이하: `WRITE_EXTERNAL_STORAGE`
+- EXIF GPS: `ACCESS_MEDIA_LOCATION`
+
+## 알려진 제한
+
+- API 29 이하에서는 앱이 직접 `ContentResolver.delete()`를 호출하므로, 일부 제조사/경로에서는 삭제가 거부될 수 있습니다.
+- 유사도 비교는 썸네일 기반이므로 회전/크롭된 사진은 완전히 같은 그룹으로 묶이지 않을 수 있습니다.
+- 최초 스캔에는 시간이 걸리지만, 이후에는 캐시 덕분에 훨씬 빠릅니다(진행률 표시됨).
+- 스캔 취소는 코루틴 취소로 처리되며, 중간에 취소되면 캐시는 저장되지 않습니다.
