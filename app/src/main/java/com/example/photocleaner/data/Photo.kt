@@ -25,5 +25,6 @@ data class Photo(
     val bucket: String?,
     val sha256: String = "",
     val dHash: Long = 0L,
-    val exif: ExifInfo = ExifInfo()
+    val exif: ExifInfo = ExifInfo(),
+    val blurScore: Double = -1.0
 )

@@ -53,31 +53,37 @@ object HashUtil {
     }
 
     /**
-     * 썸네일로 만든 차분 해시.
-     * Android 10+에서는 시스템 썸네일 캐시를 쓰고, 아니면 작은 크기로 샘플링해 디코딩합니다.
+     * 썸네일에서 (차분 해시, 흐림 점수)를 한 번에 계산합니다.
+     * 흐림 점수는 라플라시안 분산으로, 낮을수록 흐릿합니다.
      */
-    fun thumbnailDifferenceHash(resolver: ContentResolver, uri: Uri): Long {
+    fun thumbnailMetrics(resolver: ContentResolver, uri: Uri): Pair<Long, Double> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 val bitmap = resolver.loadThumbnail(uri, Size(64, 64), null)
-                return bitmapToDifferenceHash(bitmap)
+                return bitmapMetrics(bitmap)
             } catch (e: Exception) {
                 // 폴백으로 진행
             }
         }
-        return differenceHash(resolver, uri)
+        return decodeMetrics(resolver, uri)
     }
 
+    fun thumbnailDifferenceHash(resolver: ContentResolver, uri: Uri): Long =
+        thumbnailMetrics(resolver, uri).first
+
     /** 9x8 그레이스케일에서 좌우 픽셀을 비교해 만든 64비트 차분 해시. */
-    fun differenceHash(resolver: ContentResolver, uri: Uri): Long {
+    fun differenceHash(resolver: ContentResolver, uri: Uri): Long =
+        decodeMetrics(resolver, uri).first
+
+    private fun decodeMetrics(resolver: ContentResolver, uri: Uri): Pair<Long, Double> {
         val sampleSize = sampleSizeFor(resolver, uri, 96)
         val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
         val bitmap = try {
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
         } catch (e: Exception) {
             null
-        } ?: return 0L
-        return bitmapToDifferenceHash(bitmap)
+        } ?: return 0L to -1.0
+        return bitmapMetrics(bitmap)
     }
 
     private fun sampleSizeFor(resolver: ContentResolver, uri: Uri, targetPx: Int): Int {
@@ -98,31 +104,64 @@ object HashUtil {
         }
     }
 
-    private fun bitmapToDifferenceHash(bitmap: Bitmap): Long {
-        var scaled: Bitmap? = null
+    private fun bitmapMetrics(bitmap: Bitmap): Pair<Long, Double> {
+        var scaledHash: Bitmap? = null
+        var scaledBlur: Bitmap? = null
         return try {
-            scaled = if (bitmap.width == 9 && bitmap.height == 8) {
+            scaledHash = if (bitmap.width == 9 && bitmap.height == 8) {
                 bitmap
             } else {
                 Bitmap.createScaledBitmap(bitmap, 9, 8, true)
             }
+            scaledBlur = if (bitmap.width == 64 && bitmap.height == 64) {
+                bitmap
+            } else {
+                Bitmap.createScaledBitmap(bitmap, 64, 64, true)
+            }
+            val hashBitmap = scaledHash ?: bitmap
             var bits = 0L
             for (y in 0 until 8) {
                 for (x in 0 until 8) {
-                    val left = luminance(scaled.getPixel(x, y))
-                    val right = luminance(scaled.getPixel(x + 1, y))
+                    val left = luminance(hashBitmap.getPixel(x, y))
+                    val right = luminance(hashBitmap.getPixel(x + 1, y))
                     bits = (bits shl 1) or if (left > right) 1L else 0L
                 }
             }
-            bits
-        } catch (e: Exception) {
-            0L
-        } finally {
-            if (scaled != null && scaled !== bitmap) {
-                scaled.recycle()
+            val blurBitmap = scaledBlur ?: bitmap
+            val gray = IntArray(64 * 64)
+            for (y in 0 until 64) {
+                for (x in 0 until 64) {
+                    gray[y * 64 + x] = luminance(blurBitmap.getPixel(x, y))
+                }
             }
+            bits to laplacianVariance(gray, 64, 64)
+        } catch (e: Exception) {
+            0L to -1.0
+        } finally {
+            scaledHash?.takeIf { it !== bitmap }?.recycle()
+            scaledBlur?.takeIf { it !== bitmap }?.recycle()
             bitmap.recycle()
         }
+    }
+
+    /** 그레이스케일 배열의 라플라시안 분산. 낮을수록 흐릿하거나 단조롭습니다. */
+    fun laplacianVariance(gray: IntArray, width: Int, height: Int): Double {
+        if (width < 3 || height < 3 || gray.size < width * height) return -1.0
+        var sum = 0.0
+        var sumSq = 0.0
+        var count = 0
+        for (y in 1 until height - 1) {
+            for (x in 1 until width - 1) {
+                val i = y * width + x
+                val lap = (gray[i - 1] + gray[i + 1] + gray[i - width] + gray[i + width] - 4 * gray[i]).toDouble()
+                sum += lap
+                sumSq += lap * lap
+                count++
+            }
+        }
+        if (count == 0) return -1.0
+        val mean = sum / count
+        return sumSq / count - mean * mean
     }
 
     private fun luminance(pixel: Int): Int {

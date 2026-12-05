@@ -37,6 +37,22 @@ class HashUtilTest {
     }
 
     @Test
+    fun laplacian_variance_is_zero_for_flat_image() {
+        val flat = IntArray(64 * 64) { 128 }
+        assertEquals(0.0, HashUtil.laplacianVariance(flat, 64, 64), 0.001)
+    }
+
+    @Test
+    fun laplacian_variance_is_high_for_sharp_checkerboard() {
+        val sharp = IntArray(64 * 64) { index ->
+            val x = index % 64
+            val y = index / 64
+            if ((x + y) % 2 == 0) 0 else 255
+        }
+        assertTrue(HashUtil.laplacianVariance(sharp, 64, 64) > 1000.0)
+    }
+
+    @Test
     fun similar_hashes_are_within_threshold() {
         val base = 0b10110100L
         val similar = base xor 1L

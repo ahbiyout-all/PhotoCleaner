@@ -40,7 +40,10 @@ class PhotoRepository(
      * EXIF는 스캔에서 제외하고 미리보기에서 필요할 때만 읽습니다.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    suspend fun load(onProgress: (Int, Int) -> Unit): LoadResult = withContext(Dispatchers.IO) {
+    suspend fun load(
+        onProgress: (Int, Int) -> Unit,
+        onStage: (String) -> Unit = {}
+    ): LoadResult = withContext(Dispatchers.IO) {
         val photos = queryPhotos()
         val total = photos.size
         if (total == 0) return@withContext LoadResult(emptyList(), 0)
@@ -50,6 +53,7 @@ class PhotoRepository(
         val reusedFlags = BooleanArray(total)
         val done = AtomicInteger(0)
         val workers = Dispatchers.IO.limitedParallelism(4)
+        onStage("썸네일 해시 분석 중…")
 
         coroutineScope {
             photos.indices.chunked(64).forEach { chunk ->
@@ -62,17 +66,20 @@ class PhotoRepository(
                             cached.size == photo.size &&
                             cached.dateModified == photo.dateModified &&
                             cached.dHash != 0L &&
+                            cached.blurScore >= 0 &&
                             (cached.sha256.isNotEmpty() || cached.partialHash.isNotEmpty())
                         if (reusable) reusedFlags[index] = true
                         entries[index] = if (reusable) {
                             cached!!
                         } else {
+                            val metrics = HashUtil.thumbnailMetrics(resolver, photo.uri)
                             CacheEntry(
                                 size = photo.size,
                                 dateModified = photo.dateModified,
                                 sha256 = "",
                                 partialHash = HashUtil.partialSha256(resolver, photo.uri),
-                                dHash = HashUtil.thumbnailDifferenceHash(resolver, photo.uri)
+                                dHash = metrics.first,
+                                blurScore = metrics.second
                             )
                         }
                         onProgress(done.incrementAndGet(), total)
@@ -89,6 +96,7 @@ class PhotoRepository(
             .flatten()
             .filter { index -> entries[index]?.sha256.isNullOrEmpty() }
 
+        onStage("전체 해시 확인 중…")
         if (candidatesForFullHash.isNotEmpty()) {
             coroutineScope {
                 candidatesForFullHash.chunked(64).forEach { chunk ->
@@ -113,7 +121,7 @@ class PhotoRepository(
 
         val resultPhotos = photos.mapIndexed { index, photo ->
             val entry = entries[index]!!
-            photo.copy(sha256 = entry.sha256, dHash = entry.dHash)
+            photo.copy(sha256 = entry.sha256, dHash = entry.dHash, blurScore = entry.blurScore)
         }
         LoadResult(resultPhotos, reusedFlags.count { it })
     }

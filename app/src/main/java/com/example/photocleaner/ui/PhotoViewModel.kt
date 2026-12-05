@@ -35,6 +35,8 @@ enum class GroupFilter(val label: String) {
     SIMILAR("유사")
 }
 
+const val BLUR_THRESHOLD = 100.0
+
 class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
 
     data class UiState(
@@ -48,6 +50,8 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
         val groupFilter: GroupFilter = GroupFilter.ALL,
         val dateFilter: DateFilter = DateFilter.ALL,
         val excludeScreenshots: Boolean = false,
+        val blurOnly: Boolean = false,
+        val scanStage: String = "",
         val bucket: String? = null,
         val deleteLog: List<DeleteRecord> = emptyList(),
         val message: String? = null
@@ -75,9 +79,14 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
             val startedAt = System.currentTimeMillis()
             _uiState.value = _uiState.value.copy(scanning = true, message = null)
             try {
-                val result = repository.load { done, total ->
-                    _uiState.value = _uiState.value.copy(progress = done, total = total)
-                }
+                val result = repository.load(
+                    onProgress = { done, total ->
+                        _uiState.value = _uiState.value.copy(progress = done, total = total)
+                    },
+                    onStage = { stage ->
+                        _uiState.value = _uiState.value.copy(scanStage = stage)
+                    }
+                )
                 val photos = result.photos
                 val groups = Grouping.group(
                     items = photos,
@@ -91,6 +100,7 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
                     progress = photos.size,
                     total = photos.size,
                     groups = groups,
+                    scanStage = "",
                     buckets = photos.mapNotNull { it.bucket }.distinct().sorted().take(20),
                     message = if (photos.isEmpty()) {
                         "사진을 찾지 못했습니다."
@@ -124,6 +134,10 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
         _uiState.value = _uiState.value.copy(excludeScreenshots = value)
     }
 
+    fun setBlurOnly(value: Boolean) {
+        _uiState.value = _uiState.value.copy(blurOnly = value)
+    }
+
     fun setDateFilter(filter: DateFilter) {
         _uiState.value = _uiState.value.copy(dateFilter = filter)
     }
@@ -154,10 +168,11 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
             val items = group.items.filter { photo ->
                 (state.bucket == null || photo.bucket == state.bucket) &&
                     (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
+                    (!state.blurOnly || (photo.blurScore >= 0 && photo.blurScore < BLUR_THRESHOLD)) &&
                     (cutoff == null || photo.dateTaken >= cutoff) &&
                     (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
             }
-            if (items.size < 2) return@mapNotNull null
+            if (items.size < if (state.blurOnly) 1 else 2) return@mapNotNull null
             group.copy(items = sortItems(items, state.sort))
         }.sortedWith(groupComparator(state.sort))
     }

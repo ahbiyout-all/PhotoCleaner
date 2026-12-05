@@ -132,6 +132,13 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                 )
+                if (state.scanStage.isNotEmpty()) {
+                    Text(
+                        text = state.scanStage,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
             }
 
             state.message?.let {
@@ -183,6 +190,13 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         selected = state.excludeScreenshots,
                         onClick = { vm.setExcludeScreenshots(!state.excludeScreenshots) },
                         label = { Text("스크린샷 제외") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = state.blurOnly,
+                        onClick = { vm.setBlurOnly(!state.blurOnly) },
+                        label = { Text("흐린 사진만") }
                     )
                 }
             }
@@ -455,6 +469,12 @@ private fun PhotoPreviewDialog(
                 }
                 exif.iso?.let {
                     Text("ISO: $it", style = MaterialTheme.typography.bodySmall)
+                }
+                if (photo.blurScore >= 0) {
+                    Text(
+                        "흐림 점수: %.0f (낮을수록 흐림)".format(photo.blurScore),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
                 Row {

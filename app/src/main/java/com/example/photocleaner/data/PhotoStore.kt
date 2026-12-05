@@ -20,7 +20,8 @@ data class CacheEntry(
     val sha256: String,
     val dHash: Long,
     val exif: ExifInfo = ExifInfo(),
-    val partialHash: String = ""
+    val partialHash: String = "",
+    val blurScore: Double = -1.0
 )
 
 data class DeleteRecord(
@@ -118,7 +119,8 @@ private fun encodeCache(id: Long, entry: CacheEntry): String = encode(
     entry.exif.iso,
     entry.exif.aperture,
     entry.exif.exposure,
-    entry.partialHash
+    entry.partialHash,
+    entry.blurScore.toString()
 )
 
 private fun decodeCache(raw: String): Pair<Long, CacheEntry>? {
@@ -140,7 +142,8 @@ private fun decodeCache(raw: String): Pair<Long, CacheEntry>? {
             sha256 = p[3],
             dHash = p[4].toLong(),
             exif = exif,
-            partialHash = if (p.size >= 13) p[12] else ""
+            partialHash = if (p.size >= 13) p[12] else "",
+            blurScore = if (p.size >= 14) p[13].toDoubleOrNull() ?: -1.0 else -1.0
         )
     } catch (e: NumberFormatException) {
         null
