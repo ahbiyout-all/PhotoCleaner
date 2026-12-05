@@ -155,7 +155,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GroupFilter.entries.forEach { filter ->
+                GroupFilter.values().forEach { filter ->
                     FilterChip(
                         selected = state.groupFilter == filter,
                         onClick = { vm.setGroupFilter(filter) },
@@ -170,7 +170,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(onClick = {
-                    val modes = SortMode.entries
+                    val modes = SortMode.values()
                     vm.setSort(modes[(modes.indexOf(state.sort) + 1) % modes.size])
                 }) {
                     Text("정렬: ${state.sort.label}")

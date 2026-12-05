@@ -48,7 +48,7 @@ object Grouping {
             }
             if (cluster.size > 1) {
                 groups += PhotoGroup(
-                    key = "similar-${id(candidates[0])}",
+                    key = "similar-${id(cluster[0])}",
                     items = cluster,
                     isExact = false
                 )
