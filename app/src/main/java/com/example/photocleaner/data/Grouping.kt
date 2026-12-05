@@ -108,4 +108,18 @@ object Grouping {
         }
         return groups.sortedByDescending { it.items.size }
     }
+
+    /** 폴더명/파일명에 스크린샷 표시가 있는지 (스크린샷 제외 필터용) */
+    fun isScreenshot(name: String, bucket: String?): Boolean {
+        val bucketName = bucket?.lowercase() ?: ""
+        if (bucketName.contains("screenshot") || bucketName.contains("스크린샷")) return true
+        val fileName = name.lowercase()
+        return fileName.contains("screenshot") || fileName.contains("스크린샷")
+    }
+
+    /** 그룹마다 가장 큰 사진 1장은 남긴다고 가정했을 때 지울 수 있는 총 용량 */
+    fun <T> reclaimableBytes(groups: List<PhotoGroup<T>>, size: (T) -> Long): Long =
+        groups.sumOf { group ->
+            group.items.sumOf(size) - (group.items.maxOfOrNull(size) ?: 0L)
+        }
 }

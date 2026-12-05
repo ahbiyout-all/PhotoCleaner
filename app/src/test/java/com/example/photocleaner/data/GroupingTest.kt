@@ -5,7 +5,7 @@ import org.junit.Test
 
 class GroupingTest {
 
-    data class Item(val id: Long, val sha: String, val hash: Long)
+    data class Item(val id: Long, val sha: String, val hash: Long, val size: Long = 0L)
 
     private fun group(items: List<Item>, threshold: Int = 5) = Grouping.group(
         items = items,
@@ -60,6 +60,25 @@ class GroupingTest {
     fun items_with_zero_hash_are_not_grouped_as_similar() {
         val items = listOf(Item(1, "a", 0L), Item(2, "b", 0L))
         assertEquals(0, group(items).size)
+    }
+
+    @Test
+    fun detects_screenshots_by_bucket_or_name() {
+        assertEquals(true, Grouping.isScreenshot("IMG_1.jpg", "Screenshots"))
+        assertEquals(true, Grouping.isScreenshot("Screenshot_2026.png", null))
+        assertEquals(false, Grouping.isScreenshot("IMG_2026.jpg", "Camera"))
+    }
+
+    @Test
+    fun reclaimable_bytes_keeps_largest_item() {
+        val groups = listOf(
+            Grouping.PhotoGroup(
+                "k",
+                listOf(Item(1, "a", 1, size = 100L), Item(2, "b", 2, size = 40L)),
+                true
+            )
+        )
+        assertEquals(40L, Grouping.reclaimableBytes(groups) { it.size })
     }
 
     @Test

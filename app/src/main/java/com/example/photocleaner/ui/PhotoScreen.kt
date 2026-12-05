@@ -104,6 +104,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var confirmDelete by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var bucketExpanded by remember { mutableStateOf(false) }
+    val visibleGroups = vm.visibleGroups(state)
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("사진 정리 · 중복/EXIF") }) }
@@ -177,6 +178,13 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         label = { Text(filter.label) }
                     )
                 }
+                item {
+                    FilterChip(
+                        selected = state.excludeScreenshots,
+                        onClick = { vm.setExcludeScreenshots(!state.excludeScreenshots) },
+                        label = { Text("스크린샷 제외") }
+                    )
+                }
             }
 
             Row(
@@ -216,6 +224,17 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 }
             }
 
+            if (visibleGroups.isNotEmpty()) {
+                Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    TextButton(onClick = {
+                        selected = visibleGroups.flatMap { it.items }.toSet()
+                    }) { Text("보이는 사진 전체 선택") }
+                    if (selected.isNotEmpty()) {
+                        TextButton(onClick = { selected = emptySet() }) { Text("선택 해제") }
+                    }
+                }
+            }
+
             if (selected.isNotEmpty()) {
                 Button(
                     onClick = { confirmDelete = true },
@@ -232,13 +251,13 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 }
             }
 
-            val visible = vm.visibleGroups(state)
+
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(visible, key = { it.key }) { group ->
+                items(visibleGroups, key = { it.key }) { group ->
                     GroupCard(
                         group = group,
                         selected = selected,

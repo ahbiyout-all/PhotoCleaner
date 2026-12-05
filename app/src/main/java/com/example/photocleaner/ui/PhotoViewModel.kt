@@ -47,6 +47,7 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
         val sort: SortMode = SortMode.DATE_DESC,
         val groupFilter: GroupFilter = GroupFilter.ALL,
         val dateFilter: DateFilter = DateFilter.ALL,
+        val excludeScreenshots: Boolean = false,
         val bucket: String? = null,
         val deleteLog: List<DeleteRecord> = emptyList(),
         val message: String? = null
@@ -84,6 +85,7 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
                     sha256 = { it.sha256 },
                     dHash = { it.dHash }
                 )
+                val reclaimable = Grouping.reclaimableBytes(groups) { it.size }
                 _uiState.value = _uiState.value.copy(
                     scanning = false,
                     progress = photos.size,
@@ -95,7 +97,8 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
                     } else {
                         "총 ${photos.size}장 분석 · ${groups.size}개 그룹 발견 · " +
                             "%.1f초".format((System.currentTimeMillis() - startedAt) / 1000.0) +
-                            " · 캐시 ${result.cacheHits}장 재사용"
+                            " · 캐시 ${result.cacheHits}장 재사용" +
+                            " · 아낄 용량 ${formatBytes(reclaimable)}"
                     }
                 )
             } catch (e: Exception) {
@@ -115,6 +118,10 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
 
     fun setSort(mode: SortMode) {
         _uiState.value = _uiState.value.copy(sort = mode)
+    }
+
+    fun setExcludeScreenshots(value: Boolean) {
+        _uiState.value = _uiState.value.copy(excludeScreenshots = value)
     }
 
     fun setDateFilter(filter: DateFilter) {
@@ -146,6 +153,7 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
             }
             val items = group.items.filter { photo ->
                 (state.bucket == null || photo.bucket == state.bucket) &&
+                    (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
                     (cutoff == null || photo.dateTaken >= cutoff) &&
                     (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
             }
@@ -198,4 +206,10 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
             group.items.firstOrNull()?.name?.lowercase() ?: ""
         }
     }
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1_000_000 -> "%.1f MB".format(bytes / 1_000_000.0)
+    bytes >= 1_000 -> "%.0f KB".format(bytes / 1_000.0)
+    else -> "$bytes B"
 }
