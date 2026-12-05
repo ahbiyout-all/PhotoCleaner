@@ -44,6 +44,19 @@ class GroupingTest {
     }
 
     @Test
+    fun similar_clustering_chains_through_intermediate() {
+        val items = listOf(
+            Item(1, "a", 0b1000L),
+            Item(2, "b", 0b1001L),
+            Item(3, "c", 0b1011L)
+        )
+        val groups = group(items, threshold = 1)
+
+        assertEquals(1, groups.size)
+        assertEquals(setOf(1L, 2L, 3L), groups[0].items.map { it.id }.toSet())
+    }
+
+    @Test
     fun items_with_zero_hash_are_not_grouped_as_similar() {
         val items = listOf(Item(1, "a", 0L), Item(2, "b", 0L))
         assertEquals(0, group(items).size)

@@ -4,6 +4,7 @@ import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.photocleaner.data.DeleteRecord
+import com.example.photocleaner.data.ExifInfo
 import com.example.photocleaner.data.Grouping
 import com.example.photocleaner.data.Photo
 import com.example.photocleaner.data.PhotoRepository
@@ -93,6 +94,8 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
             }
         }
     }
+
+    suspend fun exifFor(photo: Photo): ExifInfo = repository.exifFor(photo.uri)
 
     fun setQuery(value: String) {
         _uiState.value = _uiState.value.copy(query = value)

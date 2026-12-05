@@ -241,6 +241,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     preview?.let { photo ->
         PhotoPreviewDialog(
             photo = photo,
+            vm = vm,
             onDismiss = { preview = null },
             onDelete = {
                 selected = setOf(photo)
@@ -348,9 +349,12 @@ private fun GroupCard(
 @Composable
 private fun PhotoPreviewDialog(
     photo: Photo,
+    vm: PhotoViewModel,
     onDismiss: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var exif by remember(photo.id) { mutableStateOf(photo.exif) }
+    LaunchedEffect(photo.id) { exif = vm.exifFor(photo) }
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -373,19 +377,19 @@ private fun PhotoPreviewDialog(
                     text = "크기: ${formatSize(photo.size)} · ${photo.width}x${photo.height}",
                     style = MaterialTheme.typography.bodySmall
                 )
-                photo.exif.camera?.let {
+                exif.camera?.let {
                     Text("카메라: $it", style = MaterialTheme.typography.bodySmall)
                 }
-                photo.exif.dateTime?.let {
+                exif.dateTime?.let {
                     Text("촬영: $it", style = MaterialTheme.typography.bodySmall)
                 }
-                if (photo.exif.latitude != null && photo.exif.longitude != null) {
+                if (exif.latitude != null && exif.longitude != null) {
                     Text(
-                        text = "위치: ${photo.exif.latitude}, ${photo.exif.longitude}",
+                        text = "위치: ${exif.latitude}, ${exif.longitude}",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                photo.exif.iso?.let {
+                exif.iso?.let {
                     Text("ISO: $it", style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(12.dp))

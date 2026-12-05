@@ -3,6 +3,8 @@ package com.example.photocleaner.util
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.security.MessageDigest
 
 class HashUtilTest {
 
@@ -20,6 +22,18 @@ class HashUtilTest {
     @Test
     fun hamming_handles_full_64_bits() {
         assertEquals(64, HashUtil.hamming(0L, -1L))
+    }
+
+    @Test
+    fun partial_hash_reads_only_up_to_limit() {
+        val data = ByteArray(256) { it.toByte() }
+        val expected = MessageDigest.getInstance("SHA-256")
+            .digest(data.copyOfRange(0, 16))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+        val actual = HashUtil.partialSha256(ByteArrayInputStream(data), 16)
+
+        assertEquals(expected, actual)
     }
 
     @Test

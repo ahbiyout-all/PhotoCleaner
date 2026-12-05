@@ -19,7 +19,8 @@ data class CacheEntry(
     val dateModified: Long,
     val sha256: String,
     val dHash: Long,
-    val exif: ExifInfo
+    val exif: ExifInfo = ExifInfo(),
+    val partialHash: String = ""
 )
 
 data class DeleteRecord(
@@ -69,7 +70,7 @@ class PhotoStore(context: Context) {
     companion object {
         private val CACHE_KEY = stringSetPreferencesKey("hash_cache")
         private val LOG_KEY = stringSetPreferencesKey("delete_log")
-        private const val MAX_CACHE = 4000
+        private const val MAX_CACHE = 200_000
         private const val MAX_LOG = 100
     }
 }
@@ -116,7 +117,8 @@ private fun encodeCache(id: Long, entry: CacheEntry): String = encode(
     entry.exif.longitude?.toString(),
     entry.exif.iso,
     entry.exif.aperture,
-    entry.exif.exposure
+    entry.exif.exposure,
+    entry.partialHash
 )
 
 private fun decodeCache(raw: String): Pair<Long, CacheEntry>? {
@@ -137,7 +139,8 @@ private fun decodeCache(raw: String): Pair<Long, CacheEntry>? {
             dateModified = p[2].toLong(),
             sha256 = p[3],
             dHash = p[4].toLong(),
-            exif = exif
+            exif = exif,
+            partialHash = if (p.size >= 13) p[12] else ""
         )
     } catch (e: NumberFormatException) {
         null

@@ -9,10 +9,15 @@ import android.os.Build
 import android.provider.MediaStore
 import com.example.photocleaner.util.HashUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 class PhotoRepository(
     private val context: Context,
@@ -22,49 +27,91 @@ class PhotoRepository(
 
     val deleteLog: Flow<List<DeleteRecord>> = store.deleteLog
 
+    /**
+     * 제한 없이 전체 사진을 스캔합니다.
+     * 1단계(병렬): 크기/수정시각이 같은 캐시가 있으면 재사용, 없으면 부분 해시 + 썸네일 해시만 계산
+     * 2단계(병렬): 크기와 부분 해시가 같은 후보만 전체 SHA-256 계산
+     * EXIF는 스캔에서 제외하고 미리보기에서 필요할 때만 읽습니다.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun load(onProgress: (Int, Int) -> Unit): List<Photo> = withContext(Dispatchers.IO) {
         val photos = queryPhotos()
-        val cache = store.readCache()
-        val updated = linkedMapOf<Long, CacheEntry>()
         val total = photos.size
-        val result = mutableListOf<Photo>()
+        if (total == 0) return@withContext emptyList()
 
-        photos.forEachIndexed { index, photo ->
-            currentCoroutineContext().ensureActive()
-            onProgress(index + 1, total)
+        val cache = store.readCache()
+        val entries = arrayOfNulls<CacheEntry>(total)
+        val done = AtomicInteger(0)
+        val workers = Dispatchers.IO.limitedParallelism(4)
 
-            val cached = cache[photo.id]
-            val reusable = cached != null &&
-                cached.size == photo.size &&
-                cached.dateModified == photo.dateModified &&
-                cached.sha256.isNotEmpty()
-
-            if (reusable) {
-                val entry = cached!!
-                result += photo.copy(
-                    sha256 = entry.sha256,
-                    dHash = entry.dHash,
-                    exif = entry.exif
-                )
-                updated[photo.id] = entry
-            } else {
-                val entry = CacheEntry(
-                    size = photo.size,
-                    dateModified = photo.dateModified,
-                    sha256 = HashUtil.sha256(resolver, photo.uri),
-                    dHash = HashUtil.differenceHash(resolver, photo.uri),
-                    exif = ExifReader.read(resolver, photo.uri)
-                )
-                result += photo.copy(
-                    sha256 = entry.sha256,
-                    dHash = entry.dHash,
-                    exif = entry.exif
-                )
-                updated[photo.id] = entry
+        coroutineScope {
+            photos.indices.chunked(64).forEach { chunk ->
+                currentCoroutineContext().ensureActive()
+                chunk.map { index ->
+                    async(workers) {
+                        val photo = photos[index]
+                        val cached = cache[photo.id]
+                        val reusable = cached != null &&
+                            cached.size == photo.size &&
+                            cached.dateModified == photo.dateModified &&
+                            cached.dHash != 0L &&
+                            (cached.sha256.isNotEmpty() || cached.partialHash.isNotEmpty())
+                        entries[index] = if (reusable) {
+                            cached!!
+                        } else {
+                            CacheEntry(
+                                size = photo.size,
+                                dateModified = photo.dateModified,
+                                sha256 = "",
+                                partialHash = HashUtil.partialSha256(resolver, photo.uri),
+                                dHash = HashUtil.thumbnailDifferenceHash(resolver, photo.uri)
+                            )
+                        }
+                        onProgress(done.incrementAndGet(), total)
+                    }
+                }.awaitAll()
             }
         }
-        store.writeCache(updated)
-        result
+
+        val candidatesForFullHash = photos.indices
+            .filter { index -> entries[index]?.partialHash?.isNotEmpty() == true }
+            .groupBy { index -> photos[index].size to entries[index]!!.partialHash }
+            .values
+            .filter { it.size > 1 }
+            .flatten()
+            .filter { index -> entries[index]?.sha256.isNullOrEmpty() }
+
+        if (candidatesForFullHash.isNotEmpty()) {
+            coroutineScope {
+                candidatesForFullHash.chunked(64).forEach { chunk ->
+                    currentCoroutineContext().ensureActive()
+                    chunk.map { index ->
+                        async(workers) {
+                            val entry = entries[index]!!
+                            entries[index] = entry.copy(
+                                sha256 = HashUtil.sha256(resolver, photos[index].uri)
+                            )
+                        }
+                    }.awaitAll()
+                }
+            }
+        }
+
+        val cacheToSave = LinkedHashMap<Long, CacheEntry>(total)
+        photos.indices.forEach { index ->
+            cacheToSave[photos[index].id] = entries[index]!!
+        }
+        store.writeCache(cacheToSave)
+
+        photos.mapIndexed { index, photo ->
+            val entry = entries[index]!!
+            photo.copy(sha256 = entry.sha256, dHash = entry.dHash)
+        }
+    }
+
+    /** 미리보기에서만 EXIF를 읽습니다. */
+    suspend fun exifFor(uri: Uri): ExifInfo = withContext(Dispatchers.IO) {
+        ExifReader.read(resolver, uri)
     }
 
     private fun queryPhotos(): List<Photo> {
@@ -99,7 +146,7 @@ class PhotoRepository(
             val heightCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
             val bucketCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
 
-            while (cursor.moveToNext() && result.size < MAX_PHOTOS) {
+            while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 val uri = ContentUris.withAppendedId(
                     MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
@@ -158,8 +205,4 @@ class PhotoRepository(
     }
 
     suspend fun clearLog() = store.clearLog()
-
-    companion object {
-        private const val MAX_PHOTOS = 1500
-    }
 }

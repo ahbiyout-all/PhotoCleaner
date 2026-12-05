@@ -11,7 +11,12 @@ object Grouping {
 
     /**
      * 1) SHA-256이 같은 항목 = 완전 중복
-     * 2) 나머지 중 dHash 해밍 거리가 threshold 이하 = 유사 항목
+     * 2) 나머지 중 dHash 해밍 거리가 threshold 이하 = 유사 항목 (연결 요소 기준)
+     *
+     * 유사 비교는 64비트 해시를 8비트 청크 8개로 나눈 밴딩으로 후보 쌍만 비교합니다.
+     * 해밍 거리 <= 5이면 8개 청크 중 최소 3개는 완전히 같아야 하므로
+     * (비둘기집 원리) 같은 청크를 공유하는 쌍 안에 반드시 포함됩니다.
+     * 덕분에 전체 쌍 비교 O(n^2) 없이 대량 사진에서도 빠르게 묶을 수 있습니다.
      *
      * 제네릭으로 만들어 JVM 단위 테스트에서 Android 클래스 없이 검증할 수 있습니다.
      */
@@ -32,21 +37,68 @@ object Grouping {
 
         val exactIds = groups.flatMap { group -> group.items.map(id) }.toSet()
         val candidates = items.filter { item -> id(item) !in exactIds && dHash(item) != 0L }
-        val visited = BooleanArray(candidates.size)
+        if (candidates.size < 2) {
+            return groups.sortedByDescending { it.items.size }
+        }
 
-        for (i in candidates.indices) {
-            if (visited[i]) continue
-            visited[i] = true
-            val cluster = mutableListOf(candidates[i])
-            for (j in i + 1 until candidates.size) {
-                if (!visited[j] &&
-                    HashUtil.hamming(dHash(candidates[i]), dHash(candidates[j])) <= similarityThreshold
-                ) {
-                    visited[j] = true
-                    cluster += candidates[j]
+        val parent = IntArray(candidates.size) { it }
+
+        fun find(x: Int): Int {
+            var root = x
+            while (parent[root] != root) root = parent[root]
+            var cur = x
+            while (parent[cur] != root) {
+                val next = parent[cur]
+                parent[cur] = root
+                cur = next
+            }
+            return root
+        }
+
+        fun union(a: Int, b: Int) {
+            val ra = find(a)
+            val rb = find(b)
+            if (ra != rb) parent[rb] = ra
+        }
+
+        fun maybeUnion(i: Int, j: Int) {
+            if (find(i) != find(j) &&
+                HashUtil.hamming(dHash(candidates[i]), dHash(candidates[j])) <= similarityThreshold
+            ) {
+                union(i, j)
+            }
+        }
+
+        if (similarityThreshold >= 8) {
+            // 밴딩 보장이 깨지는 임계값에서는 전체 쌍 비교로 폴백
+            for (i in candidates.indices) {
+                for (j in i + 1 until candidates.size) {
+                    maybeUnion(i, j)
                 }
             }
-            if (cluster.size > 1) {
+        } else {
+            val buckets = mutableMapOf<Pair<Int, Int>, MutableList<Int>>()
+            for ((index, item) in candidates.withIndex()) {
+                val hash = dHash(item)
+                for (chunk in 0 until 8) {
+                    val value = ((hash shr (chunk * 8)) and 0xFFL).toInt()
+                    buckets.getOrPut(chunk to value) { mutableListOf() } += index
+                }
+            }
+            for (bucket in buckets.values) {
+                if (bucket.size < 2) continue
+                for (a in bucket.indices) {
+                    for (b in a + 1 until bucket.size) {
+                        maybeUnion(bucket[a], bucket[b])
+                    }
+                }
+            }
+        }
+
+        val clusters = candidates.indices.groupBy { find(it) }
+        for ((_, indices) in clusters) {
+            if (indices.size > 1) {
+                val cluster = indices.map { candidates[it] }
                 groups += PhotoGroup(
                     key = "similar-${id(cluster[0])}",
                     items = cluster,
