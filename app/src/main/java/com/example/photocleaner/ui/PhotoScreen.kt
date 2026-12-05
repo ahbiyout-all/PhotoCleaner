@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -105,6 +107,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var confirmDelete by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var bucketExpanded by remember { mutableStateOf(false) }
+    var sequenceChoices by remember { mutableStateOf<List<List<Photo>>>(emptyList()) }
+    var showSequences by remember { mutableStateOf(false) }
+    var sequenceInfo by remember { mutableStateOf<String?>(null) }
     val visibleGroups = vm.visibleGroups(state)
     val visiblePhotos = vm.visiblePhotos(state)
     LaunchedEffect(state.gifReady) {
@@ -127,6 +132,37 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     .padding(16.dp)
             ) {
                 Text(if (state.scanning) "분석 중..." else "사진 스캔 시작")
+            }
+
+            OutlinedButton(
+                onClick = {
+                    val found = Grouping.findSequences(visiblePhotos, { it.dateTaken }, { it.dHash })
+                    if (found.isEmpty()) {
+                        Toast.makeText(context, "연속 촬영 묶음을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
+                    } else if (found.size == 1) {
+                        selected = found[0].toSet()
+                        sequenceInfo = "연속 사진 ${found[0].size}장을 모았습니다. GIF 버튼을 누르면 동영상이 됩니다."
+                        vm.setShowAllPhotos(true)
+                    } else {
+                        sequenceChoices = found
+                        showSequences = true
+                    }
+                },
+                enabled = !state.scanning && visiblePhotos.isNotEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Text("연속 사진 찾아 모으기")
+            }
+
+            sequenceInfo?.let { info ->
+                Text(
+                    text = info,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
             }
 
             if (state.scanning) {
@@ -432,6 +468,34 @@ fun PhotoScreen(vm: PhotoViewModel) {
         )
     }
 
+    if (showSequences) {
+        AlertDialog(
+            onDismissRequest = { showSequences = false },
+            title = { Text("연속 촬영 묶음") },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                    itemsIndexed(sequenceChoices, key = { index, _ -> index }) { _, sequence ->
+                        val first = sequence.first()
+                        TextButton(
+                            onClick = {
+                                selected = sequence.toSet()
+                                sequenceInfo = "연속 사진 ${sequence.size}장을 모았습니다. GIF 버튼을 누르면 동영상이 됩니다."
+                                showSequences = false
+                                vm.setShowAllPhotos(true)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("${formatClock(first.dateTaken)} · ${sequence.size}장")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSequences = false }) { Text("닫기") }
+            }
+        )
+    }
+
     if (showLog) {
         AlertDialog(
             onDismissRequest = { showLog = false },
@@ -609,3 +673,6 @@ private fun formatSize(bytes: Long): String = when {
 
 private fun formatTime(time: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(time))
+
+private fun formatClock(time: Long): String =
+    SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(time))

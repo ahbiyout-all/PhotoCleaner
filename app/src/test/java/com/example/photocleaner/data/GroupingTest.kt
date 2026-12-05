@@ -82,6 +82,45 @@ class GroupingTest {
     }
 
     @Test
+    fun find_sequences_groups_consecutive_similar_photos() {
+        val items = listOf(
+            Item(0, "a", 0b1000L),
+            Item(1, "b", 0b1001L),
+            Item(2, "c", 0b1011L)
+        )
+        val sequences = Grouping.findSequences(items, { it.id * 1000L }, { it.hash })
+        assertEquals(1, sequences.size)
+        assertEquals(listOf(0L, 1L, 2L), sequences[0].map { it.id })
+    }
+
+    @Test
+    fun find_sequences_breaks_on_time_gap() {
+        val items = listOf(
+            Item(0, "a", 0b1000L),
+            Item(1, "b", 0b1001L),
+            Item(10, "c", 0b1000L),
+            Item(11, "d", 0b1001L),
+            Item(12, "e", 0b1011L)
+        )
+        val sequences = Grouping.findSequences(items, { it.id * 1000L }, { it.hash })
+        assertEquals(1, sequences.size)
+        assertEquals(listOf(10L, 11L, 12L), sequences[0].map { it.id })
+    }
+
+    @Test
+    fun find_sequences_breaks_on_scene_change() {
+        val items = listOf(
+            Item(0, "a", 0b00001000L),
+            Item(1, "b", 0b00001001L),
+            Item(2, "c", 0b11110000L)
+        )
+        val sequences = Grouping.findSequences(
+            items, { it.id * 1000L }, { it.hash }, similarityThreshold = 5
+        )
+        assertEquals(0, sequences.size)
+    }
+
+    @Test
     fun exact_duplicates_are_not_repeated_in_similar_groups() {
         val items = listOf(
             Item(1, "dup", 0L),

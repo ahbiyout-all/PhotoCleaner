@@ -109,6 +109,49 @@ object Grouping {
         return groups.sortedByDescending { it.items.size }
     }
 
+    /**
+     * 시간 간격이 가깝고 장면이 비슷한 연속 촬영 묶음을 찾습니다.
+     * 정렬 후 시간 간격이 maxGapMs를 넘거나 이웃 해밍 거리가 임계값을 넘으면 묶음이 끊깁니다.
+     */
+    fun <T> findSequences(
+        items: List<T>,
+        dateTaken: (T) -> Long,
+        dHash: (T) -> Long,
+        maxGapMs: Long = 3000,
+        similarityThreshold: Int = 10,
+        minSize: Int = 3
+    ): List<List<T>> {
+        val sorted = items.filter { dateTaken(it) > 0 }.sortedBy { dateTaken(it) }
+        val result = mutableListOf<List<T>>()
+        var current = mutableListOf<T>()
+
+        fun closeCurrent() {
+            if (current.size >= minSize) {
+                result += current.toList()
+            }
+            current = mutableListOf()
+        }
+
+        for (item in sorted) {
+            if (current.isEmpty()) {
+                current += item
+                continue
+            }
+            val previous = current.last()
+            val gap = dateTaken(item) - dateTaken(previous)
+            val similar = dHash(previous) == 0L || dHash(item) == 0L ||
+                HashUtil.hamming(dHash(previous), dHash(item)) <= similarityThreshold
+            if (gap > maxGapMs || !similar) {
+                closeCurrent()
+                current += item
+            } else {
+                current += item
+            }
+        }
+        closeCurrent()
+        return result
+    }
+
     /** 폴더명/파일명에 스크린샷 표시가 있는지 (스크린샷 제외 필터용) */
     fun isScreenshot(name: String, bucket: String?): Boolean {
         val bucketName = bucket?.lowercase() ?: ""
