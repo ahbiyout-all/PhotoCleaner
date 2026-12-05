@@ -123,6 +123,12 @@ fun PhotoScreen(vm: PhotoViewModel) {
             sequenceInfo = null
         }
     }
+    LaunchedEffect(state.videoReady) {
+        if (state.videoReady > 0) {
+            selected = emptySet()
+            sequenceInfo = null
+        }
+    }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("사진 정리 · 중복/EXIF") }) }
@@ -321,13 +327,24 @@ fun PhotoScreen(vm: PhotoViewModel) {
             if (selected.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { vm.makeGif(selected.toList()) },
-                    enabled = !state.makingGif && !state.scanning,
+                    enabled = !state.makingGif && !state.makingVideo && !state.scanning,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                 ) {
                     Text(
                         if (state.makingGif) "GIF 만드는 중…" else "움직이는 GIF 만들기 (${selected.size}장)"
+                    )
+                }
+                OutlinedButton(
+                    onClick = { vm.makeMp4(selected.toList()) },
+                    enabled = !state.makingVideo && !state.makingGif && !state.scanning,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        if (state.makingVideo) "동영상 만드는 중…" else "동영상 MP4 만들기 (${selected.size}장)"
                     )
                 }
                 Button(
@@ -346,20 +363,26 @@ fun PhotoScreen(vm: PhotoViewModel) {
             }
 
 
-            if (state.makingGif) {
-                val gifProgress = if (state.gifTotal > 0) {
-                    state.gifProgress.toFloat() / state.gifTotal
+            if (state.makingGif || state.makingVideo) {
+                val doneFrames = if (state.makingVideo) state.videoProgress else state.gifProgress
+                val totalFrames = if (state.makingVideo) state.videoTotal else state.gifTotal
+                val progressValue = if (totalFrames > 0) {
+                    doneFrames.toFloat() / totalFrames
                 } else {
                     0f
                 }
                 LinearProgressIndicator(
-                    progress = { gifProgress },
+                    progress = { progressValue },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                 )
                 Text(
-                    "GIF 만드는 중… ${state.gifProgress}/${state.gifTotal} 프레임",
+                    if (state.makingVideo) {
+                        "동영상 만드는 중… $doneFrames/$totalFrames 프레임"
+                    } else {
+                        "GIF 만드는 중… $doneFrames/$totalFrames 프레임"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )

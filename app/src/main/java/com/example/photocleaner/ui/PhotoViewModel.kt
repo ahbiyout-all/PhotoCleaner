@@ -7,6 +7,7 @@ import com.example.photocleaner.data.DeleteRecord
 import com.example.photocleaner.data.ExifInfo
 import com.example.photocleaner.data.GifCreator
 import com.example.photocleaner.data.Grouping
+import com.example.photocleaner.data.Mp4Creator
 import com.example.photocleaner.data.Photo
 import com.example.photocleaner.data.PhotoRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,7 +41,8 @@ const val BLUR_THRESHOLD = 600.0
 
 class PhotoViewModel(
     private val repository: PhotoRepository,
-    private val gifCreator: GifCreator
+    private val gifCreator: GifCreator,
+    private val mp4Creator: Mp4Creator
 ) : ViewModel() {
 
     data class UiState(
@@ -62,6 +64,10 @@ class PhotoViewModel(
         val gifProgress: Int = 0,
         val gifTotal: Int = 0,
         val gifReady: Int = 0,
+        val makingVideo: Boolean = false,
+        val videoProgress: Int = 0,
+        val videoTotal: Int = 0,
+        val videoReady: Int = 0,
         val bucket: String? = null,
         val deleteLog: List<DeleteRecord> = emptyList(),
         val message: String? = null
@@ -215,7 +221,7 @@ class PhotoViewModel(
     }
 
     fun makeGif(photos: List<Photo>) {
-        if (photos.isEmpty() || _uiState.value.makingGif) return
+        if (photos.isEmpty() || _uiState.value.makingGif || _uiState.value.makingVideo) return
         val targets = photos.sortedBy { it.dateTaken }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
@@ -237,6 +243,34 @@ class PhotoViewModel(
                 _uiState.value = _uiState.value.copy(
                     makingGif = false,
                     message = "GIF 만들기에 실패했습니다: ${e.message}"
+                )
+            }
+        }
+    }
+
+    fun makeMp4(photos: List<Photo>) {
+        if (photos.isEmpty() || _uiState.value.makingVideo || _uiState.value.makingGif) return
+        val targets = photos.sortedBy { it.dateTaken }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                makingVideo = true,
+                videoProgress = 0,
+                videoTotal = 0,
+                message = null
+            )
+            try {
+                val result = mp4Creator.createMp4(targets) { done, total ->
+                    _uiState.value = _uiState.value.copy(videoProgress = done, videoTotal = total)
+                }
+                _uiState.value = _uiState.value.copy(
+                    makingVideo = false,
+                    videoReady = _uiState.value.videoReady + 1,
+                    message = "동영상 MP4 저장 완료 · ${targets.size}장 · ${formatBytes(result.bytes.coerceAtLeast(0L))}"
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    makingVideo = false,
+                    message = "MP4 만들기에 실패했습니다: ${e.message}"
                 )
             }
         }
