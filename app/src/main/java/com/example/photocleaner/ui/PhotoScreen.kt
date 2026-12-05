@@ -118,7 +118,10 @@ fun PhotoScreen(vm: PhotoViewModel) {
     val visibleGroups = vm.visibleGroups(state)
     val visiblePhotos = vm.visiblePhotos(state)
     LaunchedEffect(state.gifReady) {
-        if (state.gifReady > 0) selected = emptySet()
+        if (state.gifReady > 0) {
+            selected = emptySet()
+            sequenceInfo = null
+        }
     }
 
     Scaffold(
@@ -137,11 +140,14 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { permissionLauncher.launch(permission) },
+                    onClick = {
+                        sequenceInfo = null
+                        permissionLauncher.launch(permission)
+                    },
                     enabled = !state.scanning,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(if (state.scanning) "분석 중..." else "사진 스캔 시작")
+                    Text(if (state.scanning) "분석 중..." else "스캔 시작", maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = {
@@ -157,7 +163,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     enabled = !state.scanning && visiblePhotos.isNotEmpty(),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("연속 사진 찾아 모으기")
+                    Text("연속 사진 찾기", maxLines = 1)
                 }
             }
 
