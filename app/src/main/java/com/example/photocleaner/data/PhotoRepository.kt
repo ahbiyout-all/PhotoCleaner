@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import com.example.photocleaner.util.HashUtil
 import kotlinx.coroutines.Dispatchers
@@ -126,50 +127,71 @@ class PhotoRepository(
             MediaStore.Images.Media.HEIGHT,
             MediaStore.Images.Media.BUCKET_DISPLAY_NAME
         )
-        val sort = "${MediaStore.Images.Media.DATE_TAKEN} DESC"
         val result = mutableListOf<Photo>()
+        val seenIds = mutableSetOf<Long>()
+        var offset = 0
 
-        resolver.query(
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            projection,
-            null,
-            null,
-            sort
-        )?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
-            val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
-            val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.SIZE)
-            val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
-            val modifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_MODIFIED)
-            val takenCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
-            val widthCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.WIDTH)
-            val heightCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
-            val bucketCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
-
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(idCol)
-                val uri = ContentUris.withAppendedId(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    id
+        // 1,000장씩 페이지로 읽어 전체 사진이 많아도 한 번에 커서를 다 펼치지 않습니다.
+        while (true) {
+            val queryArgs = Bundle().apply {
+                putInt(MediaStore.QUERY_ARG_LIMIT, PAGE_SIZE)
+                putInt(MediaStore.QUERY_ARG_OFFSET, offset)
+                putStringArray(
+                    MediaStore.QUERY_ARG_SORT_COLUMNS,
+                    arrayOf(MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media._ID)
                 )
-                result.add(
-                    Photo(
-                        id = id,
-                        uri = uri,
-                        name = cursor.getString(nameCol) ?: "",
-                        size = cursor.getLong(sizeCol),
-                        dateAdded = cursor.getLong(addedCol),
-                        dateModified = cursor.getLong(modifiedCol),
-                        dateTaken = cursor.getLong(takenCol),
-                        width = cursor.getInt(widthCol),
-                        height = cursor.getInt(heightCol),
-                        bucket = cursor.getString(bucketCol)
-                    )
-                )
+                putInt(MediaStore.QUERY_ARG_SORT_DIRECTION, MediaStore.QUERY_SORT_DIRECTION_DESCENDING)
             }
+
+            var addedInPage = 0
+            resolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                queryArgs,
+                null
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.SIZE)
+                val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
+                val modifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_MODIFIED)
+                val takenCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
+                val widthCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.WIDTH)
+                val heightCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
+                val bucketCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    if (!seenIds.add(id)) continue
+                    val uri = ContentUris.withAppendedId(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        id
+                    )
+                    result.add(
+                        Photo(
+                            id = id,
+                            uri = uri,
+                            name = cursor.getString(nameCol) ?: "",
+                            size = cursor.getLong(sizeCol),
+                            dateAdded = cursor.getLong(addedCol),
+                            dateModified = cursor.getLong(modifiedCol),
+                            dateTaken = cursor.getLong(takenCol),
+                            width = cursor.getInt(widthCol),
+                            height = cursor.getInt(heightCol),
+                            bucket = cursor.getString(bucketCol)
+                        )
+                    )
+                    addedInPage++
+                }
+            }
+
+            // 마지막 페이지이거나, 제공자가 LIMIT을 무시해 새 항목이 없으면 종료
+            if (addedInPage < PAGE_SIZE) break
+            offset += PAGE_SIZE
         }
         return result
     }
+
 
     /** Android 11(API 30)+ : 시스템이 확인 창을 띄우는 삭제 요청 */
     fun createDeleteIntentSender(photos: List<Photo>): IntentSender? {
@@ -205,4 +227,8 @@ class PhotoRepository(
     }
 
     suspend fun clearLog() = store.clearLog()
+
+    companion object {
+        private const val PAGE_SIZE = 1000
+    }
 }

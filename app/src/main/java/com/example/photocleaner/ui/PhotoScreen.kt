@@ -165,6 +165,20 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 }
             }
 
+            LazyRow(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                item { Text("기간", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
+                items(DateFilter.values().toList()) { filter ->
+                    FilterChip(
+                        selected = state.dateFilter == filter,
+                        onClick = { vm.setDateFilter(filter) },
+                        label = { Text(filter.label) }
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically

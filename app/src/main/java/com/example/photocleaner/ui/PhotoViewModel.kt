@@ -22,6 +22,13 @@ enum class SortMode(val label: String) {
     NAME_ASC("이름순")
 }
 
+enum class DateFilter(val label: String, val days: Long?) {
+    ALL("전체기간", null),
+    TODAY("오늘", 1),
+    WEEK("7일", 7),
+    MONTH("30일", 30)
+}
+
 enum class GroupFilter(val label: String) {
     ALL("전체"),
     EXACT("완전중복"),
@@ -39,6 +46,7 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
         val query: String = "",
         val sort: SortMode = SortMode.DATE_DESC,
         val groupFilter: GroupFilter = GroupFilter.ALL,
+        val dateFilter: DateFilter = DateFilter.ALL,
         val bucket: String? = null,
         val deleteLog: List<DeleteRecord> = emptyList(),
         val message: String? = null
@@ -63,6 +71,7 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
     fun scan() {
         if (_uiState.value.scanning) return
         viewModelScope.launch {
+            val startedAt = System.currentTimeMillis()
             _uiState.value = _uiState.value.copy(scanning = true, message = null)
             try {
                 val photos = repository.load { done, total ->
@@ -83,7 +92,8 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
                     message = if (photos.isEmpty()) {
                         "사진을 찾지 못했습니다."
                     } else {
-                        "총 ${photos.size}장 분석 · ${groups.size}개 그룹 발견"
+                        "총 ${photos.size}장 분석 · ${groups.size}개 그룹 발견 · " +
+                            "%.1f초".format((System.currentTimeMillis() - startedAt) / 1000.0)
                     }
                 )
             } catch (e: Exception) {
@@ -103,6 +113,10 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
 
     fun setSort(mode: SortMode) {
         _uiState.value = _uiState.value.copy(sort = mode)
+    }
+
+    fun setDateFilter(filter: DateFilter) {
+        _uiState.value = _uiState.value.copy(dateFilter = filter)
     }
 
     fun setGroupFilter(filter: GroupFilter) {
@@ -125,8 +139,12 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
                 GroupFilter.SIMILAR -> if (group.isExact) return@mapNotNull null
                 GroupFilter.ALL -> Unit
             }
+            val cutoff = state.dateFilter.days?.let {
+                System.currentTimeMillis() - it * 24 * 60 * 60 * 1000L
+            }
             val items = group.items.filter { photo ->
                 (state.bucket == null || photo.bucket == state.bucket) &&
+                    (cutoff == null || photo.dateTaken >= cutoff) &&
                     (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
             }
             if (items.size < 2) return@mapNotNull null
