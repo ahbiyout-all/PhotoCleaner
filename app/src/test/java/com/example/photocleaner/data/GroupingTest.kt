@@ -1,0 +1,64 @@
+package com.example.photocleaner.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class GroupingTest {
+
+    data class Item(val id: Long, val sha: String, val hash: Long)
+
+    private fun group(items: List<Item>, threshold: Int = 5) = Grouping.group(
+        items = items,
+        id = { it.id },
+        sha256 = { it.sha },
+        dHash = { it.hash },
+        similarityThreshold = threshold
+    )
+
+    @Test
+    fun groups_exact_duplicates_by_sha256() {
+        val items = listOf(
+            Item(1, "aaa", 1L),
+            Item(2, "aaa", 2L),
+            Item(3, "bbb", 3L)
+        )
+        val groups = group(items)
+
+        assertEquals(1, groups.size)
+        assertEquals(true, groups[0].isExact)
+        assertEquals(setOf(1L, 2L), groups[0].items.map { it.id }.toSet())
+    }
+
+    @Test
+    fun groups_similar_items_within_threshold() {
+        val items = listOf(
+            Item(1, "a", 0b0000L),
+            Item(2, "b", 0b0001L),
+            Item(3, "c", 0b1111L)
+        )
+        val groups = group(items, threshold = 1)
+
+        assertEquals(1, groups.size)
+        assertEquals(false, groups[0].isExact)
+        assertEquals(setOf(1L, 2L), groups[0].items.map { it.id }.toSet())
+    }
+
+    @Test
+    fun items_with_zero_hash_are_not_grouped_as_similar() {
+        val items = listOf(Item(1, "a", 0L), Item(2, "b", 0L))
+        assertEquals(0, group(items).size)
+    }
+
+    @Test
+    fun exact_duplicates_are_not_repeated_in_similar_groups() {
+        val items = listOf(
+            Item(1, "dup", 0L),
+            Item(2, "dup", 0L),
+            Item(3, "other", 0L)
+        )
+        val groups = group(items)
+
+        assertEquals(1, groups.size)
+        assertEquals(2, groups[0].items.size)
+    }
+}

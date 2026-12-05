@@ -1,0 +1,167 @@
+package com.example.photocleaner.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.photoDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "photocleaner_prefs"
+)
+
+data class CacheEntry(
+    val size: Long,
+    val dateModified: Long,
+    val sha256: String,
+    val dHash: Long,
+    val exif: ExifInfo
+)
+
+data class DeleteRecord(
+    val time: Long,
+    val name: String,
+    val size: Long,
+    val success: Boolean
+)
+
+/** 해시 캐시와 삭제 기록을 DataStore에 보관합니다. */
+class PhotoStore(context: Context) {
+    private val dataStore = context.applicationContext.photoDataStore
+
+    val deleteLog: Flow<List<DeleteRecord>> = dataStore.data.map { prefs ->
+        (prefs[LOG_KEY] ?: emptySet())
+            .mapNotNull(::decodeLog)
+            .sortedByDescending { it.time }
+    }
+
+    suspend fun readCache(): Map<Long, CacheEntry> {
+        val raw = dataStore.data.map { it[CACHE_KEY] ?: emptySet() }.first()
+        return raw.mapNotNull(::decodeCache).associate { (id, entry) -> id to entry }
+    }
+
+    suspend fun writeCache(entries: Map<Long, CacheEntry>) {
+        dataStore.edit { prefs ->
+            prefs[CACHE_KEY] = entries.entries
+                .take(MAX_CACHE)
+                .map { (id, entry) -> encodeCache(id, entry) }
+                .toSet()
+        }
+    }
+
+    suspend fun appendLog(records: List<DeleteRecord>) {
+        if (records.isEmpty()) return
+        dataStore.edit { prefs ->
+            val current = prefs[LOG_KEY]?.toMutableList() ?: mutableListOf()
+            current.addAll(0, records.map(::encodeLog))
+            prefs[LOG_KEY] = current.take(MAX_LOG).toSet()
+        }
+    }
+
+    suspend fun clearLog() {
+        dataStore.edit { prefs -> prefs.remove(LOG_KEY) }
+    }
+
+    companion object {
+        private val CACHE_KEY = stringSetPreferencesKey("hash_cache")
+        private val LOG_KEY = stringSetPreferencesKey("delete_log")
+        private const val MAX_CACHE = 4000
+        private const val MAX_LOG = 100
+    }
+}
+
+private fun encode(vararg parts: String?): String = parts.joinToString(PhotoStoreSEP.toString()) { value ->
+    (value ?: "")
+        .replace("\\", "\\\\")
+        .replace(PhotoStoreSEP.toString(), "\\s")
+}
+
+private const val PhotoStoreSEP = '\u001f'
+
+private fun decode(raw: String): List<String> {
+    val result = mutableListOf<String>()
+    val current = StringBuilder()
+    var escaped = false
+    for (ch in raw) {
+        when {
+            escaped -> {
+                current.append(if (ch == 's') PhotoStoreSEP else ch)
+                escaped = false
+            }
+            ch == '\\' -> escaped = true
+            ch == PhotoStoreSEP -> {
+                result += current.toString()
+                current.clear()
+            }
+            else -> current.append(ch)
+        }
+    }
+    result += current.toString()
+    return result
+}
+
+private fun encodeCache(id: Long, entry: CacheEntry): String = encode(
+    id.toString(),
+    entry.size.toString(),
+    entry.dateModified.toString(),
+    entry.sha256,
+    entry.dHash.toString(),
+    entry.exif.camera,
+    entry.exif.dateTime,
+    entry.exif.latitude?.toString(),
+    entry.exif.longitude?.toString(),
+    entry.exif.iso,
+    entry.exif.aperture,
+    entry.exif.exposure
+)
+
+private fun decodeCache(raw: String): Pair<Long, CacheEntry>? {
+    val p = decode(raw)
+    if (p.size < 12) return null
+    return try {
+        val exif = ExifInfo(
+            camera = p[5].ifBlank { null },
+            dateTime = p[6].ifBlank { null },
+            latitude = p[7].ifBlank { null }?.toDoubleOrNull(),
+            longitude = p[8].ifBlank { null }?.toDoubleOrNull(),
+            iso = p[9].ifBlank { null },
+            aperture = p[10].ifBlank { null },
+            exposure = p[11].ifBlank { null }
+        )
+        p[0].toLong() to CacheEntry(
+            size = p[1].toLong(),
+            dateModified = p[2].toLong(),
+            sha256 = p[3],
+            dHash = p[4].toLong(),
+            exif = exif
+        )
+    } catch (e: NumberFormatException) {
+        null
+    }
+}
+
+private fun encodeLog(record: DeleteRecord): String = encode(
+    record.time.toString(),
+    record.name,
+    record.size.toString(),
+    record.success.toString()
+)
+
+private fun decodeLog(raw: String): DeleteRecord? {
+    val p = decode(raw)
+    if (p.size < 4) return null
+    return try {
+        DeleteRecord(
+            time = p[0].toLong(),
+            name = p[1],
+            size = p[2].toLong(),
+            success = p[3].toBoolean()
+        )
+    } catch (e: NumberFormatException) {
+        null
+    }
+}

@@ -1,0 +1,410 @@
+package com.example.photocleaner.ui
+
+import android.Manifest
+import android.app.Activity
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
+import com.example.photocleaner.data.Grouping
+import com.example.photocleaner.data.Photo
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PhotoScreen(vm: PhotoViewModel) {
+    val context = LocalContext.current
+    val state by vm.uiState.collectAsState()
+
+    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_IMAGES
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            vm.scan()
+        } else {
+            Toast.makeText(context, "사진 접근 권한이 필요합니다.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val deleteLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        vm.onDeleteResult(result.resultCode == Activity.RESULT_OK)
+    }
+
+    LaunchedEffect(Unit) {
+        vm.deleteRequest.collect { sender ->
+            deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+        }
+    }
+
+    var selected by remember { mutableStateOf(setOf<Photo>()) }
+    var preview by remember { mutableStateOf<Photo?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var showLog by remember { mutableStateOf(false) }
+    var bucketExpanded by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("사진 정리 · 중복/EXIF") }) }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+        ) {
+            Button(
+                onClick = { permissionLauncher.launch(permission) },
+                enabled = !state.scanning,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text(if (state.scanning) "분석 중..." else "사진 스캔 시작")
+            }
+
+            if (state.scanning) {
+                val progress = if (state.total > 0) state.progress.toFloat() / state.total else 0f
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                )
+            }
+
+            state.message?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = { vm.setQuery(it) },
+                label = { Text("파일명 검색") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GroupFilter.entries.forEach { filter ->
+                    FilterChip(
+                        selected = state.groupFilter == filter,
+                        onClick = { vm.setGroupFilter(filter) },
+                        label = { Text(filter.label) },
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(onClick = {
+                    val modes = SortMode.entries
+                    vm.setSort(modes[(modes.indexOf(state.sort) + 1) % modes.size])
+                }) {
+                    Text("정렬: ${state.sort.label}")
+                }
+                Spacer(Modifier.width(8.dp))
+                Box {
+                    Button(onClick = { bucketExpanded = true }) {
+                        Text(if (state.bucket == null) "앨범: 전체" else "앨범: ${state.bucket}")
+                    }
+                    DropdownMenu(
+                        expanded = bucketExpanded,
+                        onDismissRequest = { bucketExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("전체") },
+                            onClick = { vm.setBucket(null); bucketExpanded = false }
+                        )
+                        state.buckets.forEach { bucket ->
+                            DropdownMenuItem(
+                                text = { Text(bucket) },
+                                onClick = { vm.setBucket(bucket); bucketExpanded = false }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showLog = true }) {
+                    Text("삭제 기록 ${state.deleteLog.size}")
+                }
+            }
+
+            if (selected.isNotEmpty()) {
+                Button(
+                    onClick = { confirmDelete = true },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("선택 ${selected.size}장 삭제")
+                }
+            }
+
+            val visible = vm.visibleGroups(state)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(visible, key = { it.key }) { group ->
+                    GroupCard(
+                        group = group,
+                        selected = selected,
+                        onToggle = { photo ->
+                            selected = if (photo in selected) selected - photo else selected + photo
+                        },
+                        onPreview = { preview = it }
+                    )
+                }
+            }
+        }
+    }
+
+    preview?.let { photo ->
+        PhotoPreviewDialog(
+            photo = photo,
+            onDismiss = { preview = null },
+            onDelete = {
+                selected = setOf(photo)
+                preview = null
+                confirmDelete = true
+            }
+        )
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("삭제 확인") },
+            text = { Text("선택한 ${selected.size}장의 사진을 삭제할까요? 이 작업은 되돌릴 수 없습니다.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.delete(selected.toList())
+                    selected = emptySet()
+                    confirmDelete = false
+                }) {
+                    Text("삭제", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("취소") }
+            }
+        )
+    }
+
+    if (showLog) {
+        AlertDialog(
+            onDismissRequest = { showLog = false },
+            title = { Text("삭제 기록") },
+            text = {
+                LazyColumn {
+                    items(state.deleteLog) { record ->
+                        Text(
+                            text = "${formatTime(record.time)}  ${record.name}  " +
+                                "${formatSize(record.size)}  ${if (record.success) "성공" else "실패"}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.clearLog() }) { Text("기록 지우기") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLog = false }) { Text("닫기") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun GroupCard(
+    group: Grouping.PhotoGroup<Photo>,
+    selected: Set<Photo>,
+    onToggle: (Photo) -> Unit,
+    onPreview: (Photo) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                text = "${if (group.isExact) "완전 중복" else "유사"} · " +
+                    "${group.items.size}장 · ${formatSize(group.items.sumOf { it.size })}",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(Modifier.height(8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(group.items, key = { it.id }) { photo ->
+                    val checked = photo in selected
+                    Card(
+                        modifier = Modifier
+                            .size(96.dp)
+                            .toggleable(value = checked, onValueChange = { onToggle(photo) })
+                    ) {
+                        Box {
+                            AsyncImage(
+                                model = photo.uri,
+                                contentDescription = photo.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            if (checked) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                    modifier = Modifier.fillMaxSize()
+                                ) {}
+                            }
+                            IconButton(
+                                onClick = { onPreview(photo) },
+                                modifier = Modifier.align(Alignment.TopEnd)
+                            ) {
+                                Icon(Icons.Default.Info, contentDescription = "정보")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotoPreviewDialog(
+    photo: Photo,
+    onDismiss: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                AsyncImage(
+                    model = photo.uri,
+                    contentDescription = photo.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(280.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = photo.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "크기: ${formatSize(photo.size)} · ${photo.width}x${photo.height}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                photo.exif.camera?.let {
+                    Text("카메라: $it", style = MaterialTheme.typography.bodySmall)
+                }
+                photo.exif.dateTime?.let {
+                    Text("촬영: $it", style = MaterialTheme.typography.bodySmall)
+                }
+                if (photo.exif.latitude != null && photo.exif.longitude != null) {
+                    Text(
+                        text = "위치: ${photo.exif.latitude}, ${photo.exif.longitude}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                photo.exif.iso?.let {
+                    Text("ISO: $it", style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row {
+                    TextButton(onClick = onDismiss) { Text("닫기") }
+                    TextButton(onClick = onDelete) {
+                        Text("이 사진 삭제", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatSize(bytes: Long): String = when {
+    bytes >= 1_000_000 -> "%.1f MB".format(bytes / 1_000_000.0)
+    bytes >= 1_000 -> "%.0f KB".format(bytes / 1_000.0)
+    else -> "$bytes B"
+}
+
+private fun formatTime(time: Long): String =
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(time))

@@ -39,6 +39,19 @@ PC에 Android Studio가 없어도 **폰 브라우저만으로 APK**를 받을 �
 
 > 이 워크플로는 `gradle-wrapper.jar` 없이 동작하도록 `gradle 8.7`을 직접 설치해 빌드합니다.
 
+## Termux에서 GitHub 업로드 (토큰 없이 SSH)
+
+`push_to_github.sh`는 Personal Access Token을 요구하지 않습니다. SSH 키를 사용합니다.
+
+```bash
+pkg install -y git openssh unzip
+bash push_to_github.sh
+```
+
+- 처음 실행 시 SSH 키를 만들고 공개키를 보여줍니다.
+- https://github.com/settings/ssh/new 에 공개키를 등록한 뒤 Enter를 누르면 push됩니다.
+- 이미 `~/gh`에 clone된 저장소가 있으면 그걸 사용하고, 소스는 `~/project/PhotoCleaner`나 ZIP에서 자동으로 찾습니다.
+
 ## 테스트
 
 ```bash

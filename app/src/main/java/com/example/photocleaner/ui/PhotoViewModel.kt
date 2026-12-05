@@ -1,0 +1,178 @@
+package com.example.photocleaner.ui
+
+import android.content.IntentSender
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.photocleaner.data.DeleteRecord
+import com.example.photocleaner.data.Grouping
+import com.example.photocleaner.data.Photo
+import com.example.photocleaner.data.PhotoRepository
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+enum class SortMode(val label: String) {
+    DATE_DESC("최신순"),
+    SIZE_DESC("용량순"),
+    NAME_ASC("이름순")
+}
+
+enum class GroupFilter(val label: String) {
+    ALL("전체"),
+    EXACT("완전중복"),
+    SIMILAR("유사")
+}
+
+class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
+
+    data class UiState(
+        val scanning: Boolean = false,
+        val progress: Int = 0,
+        val total: Int = 0,
+        val groups: List<Grouping.PhotoGroup<Photo>> = emptyList(),
+        val buckets: List<String> = emptyList(),
+        val query: String = "",
+        val sort: SortMode = SortMode.DATE_DESC,
+        val groupFilter: GroupFilter = GroupFilter.ALL,
+        val bucket: String? = null,
+        val deleteLog: List<DeleteRecord> = emptyList(),
+        val message: String? = null
+    )
+
+    private val _uiState = MutableStateFlow(UiState())
+    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    private val _deleteRequest = MutableSharedFlow<IntentSender>(extraBufferCapacity = 1)
+    val deleteRequest: SharedFlow<IntentSender> = _deleteRequest.asSharedFlow()
+
+    private var pendingDelete: List<Photo> = emptyList()
+
+    init {
+        viewModelScope.launch {
+            repository.deleteLog.collect { log ->
+                _uiState.value = _uiState.value.copy(deleteLog = log)
+            }
+        }
+    }
+
+    fun scan() {
+        if (_uiState.value.scanning) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(scanning = true, message = null)
+            try {
+                val photos = repository.load { done, total ->
+                    _uiState.value = _uiState.value.copy(progress = done, total = total)
+                }
+                val groups = Grouping.group(
+                    items = photos,
+                    id = { it.id },
+                    sha256 = { it.sha256 },
+                    dHash = { it.dHash }
+                )
+                _uiState.value = _uiState.value.copy(
+                    scanning = false,
+                    progress = photos.size,
+                    total = photos.size,
+                    groups = groups,
+                    buckets = photos.mapNotNull { it.bucket }.distinct().sorted().take(20),
+                    message = if (photos.isEmpty()) {
+                        "사진을 찾지 못했습니다."
+                    } else {
+                        "총 ${photos.size}장 분석 · ${groups.size}개 그룹 발견"
+                    }
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    scanning = false,
+                    message = "오류가 발생했습니다: ${e.message}"
+                )
+            }
+        }
+    }
+
+    fun setQuery(value: String) {
+        _uiState.value = _uiState.value.copy(query = value)
+    }
+
+    fun setSort(mode: SortMode) {
+        _uiState.value = _uiState.value.copy(sort = mode)
+    }
+
+    fun setGroupFilter(filter: GroupFilter) {
+        _uiState.value = _uiState.value.copy(groupFilter = filter)
+    }
+
+    fun setBucket(bucket: String?) {
+        _uiState.value = _uiState.value.copy(bucket = bucket)
+    }
+
+    fun clearLog() {
+        viewModelScope.launch { repository.clearLog() }
+    }
+
+    fun visibleGroups(state: UiState = _uiState.value): List<Grouping.PhotoGroup<Photo>> {
+        val query = state.query.trim()
+        return state.groups.mapNotNull { group ->
+            when (state.groupFilter) {
+                GroupFilter.EXACT -> if (!group.isExact) return@mapNotNull null
+                GroupFilter.SIMILAR -> if (group.isExact) return@mapNotNull null
+                GroupFilter.ALL -> Unit
+            }
+            val items = group.items.filter { photo ->
+                (state.bucket == null || photo.bucket == state.bucket) &&
+                    (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
+            }
+            if (items.size < 2) return@mapNotNull null
+            group.copy(items = sortItems(items, state.sort))
+        }.sortedWith(groupComparator(state.sort))
+    }
+
+    fun delete(photos: List<Photo>) {
+        if (photos.isEmpty()) return
+        val sender = repository.createDeleteIntentSender(photos)
+        if (sender != null) {
+            pendingDelete = photos
+            _deleteRequest.tryEmit(sender)
+        } else {
+            viewModelScope.launch {
+                repository.deleteLegacy(photos)
+                pendingDelete = emptyList()
+                scan()
+            }
+        }
+    }
+
+    /** 시스템 삭제 창 결과를 받은 뒤 호출합니다. */
+    fun onDeleteResult(success: Boolean) {
+        val photos = pendingDelete
+        pendingDelete = emptyList()
+        if (photos.isNotEmpty()) {
+            viewModelScope.launch {
+                repository.recordDeleteResult(photos, success)
+                scan()
+            }
+        }
+    }
+
+    private fun sortItems(items: List<Photo>, sort: SortMode): List<Photo> = when (sort) {
+        SortMode.DATE_DESC -> items.sortedByDescending { it.dateTaken }
+        SortMode.SIZE_DESC -> items.sortedByDescending { it.size }
+        SortMode.NAME_ASC -> items.sortedBy { it.name.lowercase() }
+    }
+
+    private fun groupComparator(sort: SortMode): Comparator<Grouping.PhotoGroup<Photo>> = when (sort) {
+        SortMode.DATE_DESC -> compareByDescending<Grouping.PhotoGroup<Photo>> { group ->
+            group.items.maxOfOrNull { it.dateTaken } ?: 0L
+        }
+        SortMode.SIZE_DESC -> compareByDescending<Grouping.PhotoGroup<Photo>> { group ->
+            group.items.sumOf { it.size }
+        }
+        SortMode.NAME_ASC -> compareBy<Grouping.PhotoGroup<Photo>> { group ->
+            group.items.firstOrNull()?.name?.lowercase() ?: ""
+        }
+    }
+}
