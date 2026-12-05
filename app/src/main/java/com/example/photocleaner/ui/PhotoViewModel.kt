@@ -51,6 +51,8 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
         val dateFilter: DateFilter = DateFilter.ALL,
         val excludeScreenshots: Boolean = false,
         val blurOnly: Boolean = false,
+        val showAllPhotos: Boolean = false,
+        val allPhotos: List<Photo> = emptyList(),
         val scanStage: String = "",
         val bucket: String? = null,
         val deleteLog: List<DeleteRecord> = emptyList(),
@@ -100,6 +102,7 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
                     progress = photos.size,
                     total = photos.size,
                     groups = groups,
+                    allPhotos = photos,
                     scanStage = "",
                     buckets = photos.mapNotNull { it.bucket }.distinct().sorted().take(20),
                     message = if (photos.isEmpty()) {
@@ -132,6 +135,10 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
 
     fun setExcludeScreenshots(value: Boolean) {
         _uiState.value = _uiState.value.copy(excludeScreenshots = value)
+    }
+
+    fun setShowAllPhotos(value: Boolean) {
+        _uiState.value = _uiState.value.copy(showAllPhotos = value)
     }
 
     fun setBlurOnly(value: Boolean) {
@@ -175,6 +182,25 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
             if (items.size < if (state.blurOnly) 1 else 2) return@mapNotNull null
             group.copy(items = sortItems(items, state.sort))
         }.sortedWith(groupComparator(state.sort))
+    }
+
+    fun visiblePhotos(state: UiState = _uiState.value): List<Photo> {
+        val query = state.query.trim()
+        val cutoff = state.dateFilter.days?.let {
+            System.currentTimeMillis() - it * 24 * 60 * 60 * 1000L
+        }
+        val filtered = state.allPhotos.filter { photo ->
+            (state.bucket == null || photo.bucket == state.bucket) &&
+                (cutoff == null || photo.dateTaken >= cutoff) &&
+                (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
+                (!state.blurOnly || (photo.blurScore >= 0 && photo.blurScore < BLUR_THRESHOLD)) &&
+                (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
+        }
+        return when (state.sort) {
+            SortMode.DATE_DESC -> filtered.sortedByDescending { it.dateTaken }
+            SortMode.SIZE_DESC -> filtered.sortedByDescending { it.size }
+            SortMode.NAME_ASC -> filtered.sortedBy { it.name.lowercase() }
+        }
     }
 
     fun delete(photos: List<Photo>) {

@@ -105,6 +105,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var showLog by remember { mutableStateOf(false) }
     var bucketExpanded by remember { mutableStateOf(false) }
     val visibleGroups = vm.visibleGroups(state)
+    val visiblePhotos = vm.visiblePhotos(state)
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("사진 정리 · 중복/EXIF") }) }
@@ -158,6 +159,22 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
             )
+
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(
+                    selected = !state.showAllPhotos,
+                    onClick = { vm.setShowAllPhotos(false) },
+                    label = { Text("중복·유사 그룹") }
+                )
+                FilterChip(
+                    selected = state.showAllPhotos,
+                    onClick = { vm.setShowAllPhotos(true) },
+                    label = { Text("전체 사진") }
+                )
+            }
 
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -238,10 +255,14 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 }
             }
 
-            if (visibleGroups.isNotEmpty()) {
+            if (visibleGroups.isNotEmpty() || visiblePhotos.isNotEmpty()) {
                 Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     TextButton(onClick = {
-                        selected = visibleGroups.flatMap { it.items }.toSet()
+                        selected = if (state.showAllPhotos) {
+                            visiblePhotos.toSet()
+                        } else {
+                            visibleGroups.flatMap { it.items }.toSet()
+                        }
                     }) { Text("보이는 사진 전체 선택") }
                     if (selected.isNotEmpty()) {
                         TextButton(onClick = { selected = emptySet() }) { Text("선택 해제") }
@@ -266,21 +287,79 @@ fun PhotoScreen(vm: PhotoViewModel) {
             }
 
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(visibleGroups, key = { it.key }) { group ->
-                    GroupCard(
-                        group = group,
-                        selected = selected,
-                        onToggle = { photo ->
-                            selected = if (photo in selected) selected - photo else selected + photo
-                        },
-                        onPreview = { preview = it },
-                        onSelectOthers = { others -> selected = selected + others }
-                    )
+            if (state.showAllPhotos) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        Text(
+                            "전체 사진 ${visiblePhotos.size}장",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                    }
+                    items(visiblePhotos.chunked(3), key = { row -> row.first().id }) { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            row.forEach { photo ->
+                                val checked = photo in selected
+                                Card(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(120.dp)
+                                        .toggleable(value = checked, onValueChange = { on ->
+                                            selected = if (on) selected + photo else selected - photo
+                                        })
+                                ) {
+                                    Box {
+                                        AsyncImage(
+                                            model = photo.uri,
+                                            contentDescription = photo.name,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        if (checked) {
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                                modifier = Modifier.fillMaxSize()
+                                            ) {}
+                                        }
+                                        IconButton(
+                                            onClick = { preview = photo },
+                                            modifier = Modifier.align(Alignment.TopEnd)
+                                        ) {
+                                            Icon(Icons.Default.Info, contentDescription = "정보")
+                                        }
+                                    }
+                                }
+                            }
+                            repeat(3 - row.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(visibleGroups, key = { it.key }) { group ->
+                        GroupCard(
+                            group = group,
+                            selected = selected,
+                            onToggle = { photo ->
+                                selected = if (photo in selected) selected - photo else selected + photo
+                            },
+                            onPreview = { preview = it },
+                            onSelectOthers = { others -> selected = selected + others }
+                        )
+                    }
                 }
             }
         }
@@ -463,7 +542,7 @@ private fun PhotoPreviewDialog(
                 }
                 if (exif.latitude != null && exif.longitude != null) {
                     Text(
-                        text = "위치: ${exif.latitude}, ${exif.longitude}",
+                        text = "위치: " + "%.6f, %.6f".format(exif.latitude, exif.longitude),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
