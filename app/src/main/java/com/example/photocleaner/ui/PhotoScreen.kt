@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -127,34 +128,37 @@ fun PhotoScreen(vm: PhotoViewModel) {
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
+                .navigationBarsPadding()
         ) {
-            Button(
-                onClick = { permissionLauncher.launch(permission) },
-                enabled = !state.scanning,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(if (state.scanning) "분석 중..." else "사진 스캔 시작")
-            }
-
-            OutlinedButton(
-                onClick = {
-                    val found = Grouping.findSequences(visiblePhotos, { it.dateTaken }, { it.dHash })
-                    if (found.isEmpty()) {
-                        Toast.makeText(context, "연속 촬영 묶음을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
-                    } else {
-                        sequenceChoices = found
-                        checkedSequences = emptySet()
-                        showSequences = true
-                    }
-                },
-                enabled = !state.scanning && visiblePhotos.isNotEmpty(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-            ) {
-                Text("연속 사진 찾아 모으기")
+                Button(
+                    onClick = { permissionLauncher.launch(permission) },
+                    enabled = !state.scanning,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (state.scanning) "분석 중..." else "사진 스캔 시작")
+                }
+                OutlinedButton(
+                    onClick = {
+                        val found = Grouping.findSequences(visiblePhotos, { it.dateTaken }, { it.dHash })
+                        if (found.isEmpty()) {
+                            Toast.makeText(context, "연속 촬영 묶음을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            sequenceChoices = found
+                            checkedSequences = emptySet()
+                            showSequences = true
+                        }
+                    },
+                    enabled = !state.scanning && visiblePhotos.isNotEmpty(),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("연속 사진 찾아 모으기")
+                }
             }
 
             sequenceInfo?.let { info ->
@@ -201,32 +205,29 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     .padding(horizontal = 16.dp, vertical = 4.dp)
             )
 
-            Row(
+            LazyRow(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                FilterChip(
-                    selected = !state.showAllPhotos,
-                    onClick = { vm.setShowAllPhotos(false) },
-                    label = { Text("중복·유사 그룹") }
-                )
-                FilterChip(
-                    selected = state.showAllPhotos,
-                    onClick = { vm.setShowAllPhotos(true) },
-                    label = { Text("전체 사진") }
-                )
-            }
-
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                GroupFilter.values().forEach { filter ->
+                item {
+                    FilterChip(
+                        selected = !state.showAllPhotos,
+                        onClick = { vm.setShowAllPhotos(false) },
+                        label = { Text("중복·유사 그룹") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = state.showAllPhotos,
+                        onClick = { vm.setShowAllPhotos(true) },
+                        label = { Text("전체 사진") }
+                    )
+                }
+                items(GroupFilter.values().toList()) { filter ->
                     FilterChip(
                         selected = state.groupFilter == filter,
                         onClick = { vm.setGroupFilter(filter) },
-                        label = { Text(filter.label) },
-                        modifier = Modifier.padding(end = 6.dp)
+                        label = { Text(filter.label) }
                     )
                 }
             }
@@ -360,8 +361,8 @@ fun PhotoScreen(vm: PhotoViewModel) {
 
             if (state.showAllPhotos) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item {
@@ -371,7 +372,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
                     }
-                    items(visiblePhotos.chunked(3), key = { row -> row.first().id }) { row ->
+                    items(visiblePhotos.chunked(2), key = { row -> row.first().id }) { row ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -381,7 +382,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                 Card(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(120.dp)
+                                        .height(170.dp)
                                         .toggleable(value = checked, onValueChange = { on ->
                                             selected = if (on) selected + photo else selected - photo
                                         })
@@ -408,7 +409,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                     }
                                 }
                             }
-                            repeat(3 - row.size) {
+                            repeat(2 - row.size) {
                                 Spacer(Modifier.weight(1f))
                             }
                         }
@@ -416,8 +417,8 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(visibleGroups, key = { it.key }) { group ->
@@ -612,7 +613,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                         }
                                     }
                                 }
-                                repeat(3 - row.size) {
+                                repeat(2 - row.size) {
                                     Spacer(Modifier.weight(1f))
                                 }
                             }
@@ -696,7 +697,7 @@ private fun GroupCard(
                     val checked = photo in selected
                     Card(
                         modifier = Modifier
-                            .size(96.dp)
+                            .size(124.dp)
                             .toggleable(value = checked, onValueChange = { onToggle(photo) })
                     ) {
                         Box {
@@ -761,7 +762,7 @@ private fun PhotoPreviewDialog(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(280.dp)
+                        .height(340.dp)
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
