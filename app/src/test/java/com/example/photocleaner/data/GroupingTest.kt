@@ -88,7 +88,7 @@ class GroupingTest {
             Item(1, "b", 0b1001L),
             Item(2, "c", 0b1011L)
         )
-        val sequences = Grouping.findSequences(items, { it.id * 1000L }, { it.hash })
+        val sequences = Grouping.findSequences(items, { (it.id + 1) * 1000L }, { it.hash })
         assertEquals(1, sequences.size)
         assertEquals(listOf(0L, 1L, 2L), sequences[0].map { it.id })
     }
@@ -102,7 +102,7 @@ class GroupingTest {
             Item(11, "d", 0b1001L),
             Item(12, "e", 0b1011L)
         )
-        val sequences = Grouping.findSequences(items, { it.id * 1000L }, { it.hash })
+        val sequences = Grouping.findSequences(items, { (it.id + 1) * 1000L }, { it.hash })
         assertEquals(1, sequences.size)
         assertEquals(listOf(10L, 11L, 12L), sequences[0].map { it.id })
     }
