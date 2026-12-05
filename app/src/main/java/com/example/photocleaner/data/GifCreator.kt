@@ -2,7 +2,6 @@ package com.example.photocleaner.data
 
 import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -11,7 +10,7 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import android.provider.MediaScannerConnection
+import android.media.MediaScannerConnection
 import android.provider.MediaStore
 import com.example.photocleaner.util.GifEncoder
 import kotlinx.coroutines.Dispatchers

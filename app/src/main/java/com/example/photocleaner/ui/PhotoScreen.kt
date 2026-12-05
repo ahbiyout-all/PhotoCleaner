@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -93,10 +94,6 @@ fun PhotoScreen(vm: PhotoViewModel) {
         vm.onDeleteResult(result.resultCode == Activity.RESULT_OK)
     }
 
-    LaunchedEffect(state.gifReady) {
-        if (state.gifReady > 0) selected = emptySet()
-    }
-
     LaunchedEffect(Unit) {
         vm.deleteRequest.collect { sender ->
             deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
@@ -110,6 +107,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var bucketExpanded by remember { mutableStateOf(false) }
     val visibleGroups = vm.visibleGroups(state)
     val visiblePhotos = vm.visiblePhotos(state)
+    LaunchedEffect(state.gifReady) {
+        if (state.gifReady > 0) selected = emptySet()
+    }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("사진 정리 · 중복/EXIF") }) }
