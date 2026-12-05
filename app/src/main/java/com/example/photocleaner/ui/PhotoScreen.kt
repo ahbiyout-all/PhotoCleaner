@@ -33,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -110,6 +111,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var sequenceChoices by remember { mutableStateOf<List<List<Photo>>>(emptyList()) }
     var showSequences by remember { mutableStateOf(false) }
     var sequenceInfo by remember { mutableStateOf<String?>(null) }
+    var checkedSequences by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var editingSequence by remember { mutableStateOf<List<Photo>?>(null) }
+    var includedInEdit by remember { mutableStateOf<Set<Photo>>(emptySet()) }
     val visibleGroups = vm.visibleGroups(state)
     val visiblePhotos = vm.visiblePhotos(state)
     LaunchedEffect(state.gifReady) {
@@ -139,12 +143,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     val found = Grouping.findSequences(visiblePhotos, { it.dateTaken }, { it.dHash })
                     if (found.isEmpty()) {
                         Toast.makeText(context, "연속 촬영 묶음을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
-                    } else if (found.size == 1) {
-                        selected = found[0].toSet()
-                        sequenceInfo = "연속 사진 ${found[0].size}장을 모았습니다. GIF 버튼을 누르면 동영상이 됩니다."
-                        vm.setShowAllPhotos(true)
                     } else {
                         sequenceChoices = found
+                        checkedSequences = emptySet()
                         showSequences = true
                     }
                 },
@@ -471,27 +472,168 @@ fun PhotoScreen(vm: PhotoViewModel) {
     if (showSequences) {
         AlertDialog(
             onDismissRequest = { showSequences = false },
-            title = { Text("연속 촬영 묶음") },
+            title = { Text("연속 촬영 묶음 미리보기") },
             text = {
-                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
-                    itemsIndexed(sequenceChoices, key = { index, _ -> index }) { _, sequence ->
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    itemsIndexed(sequenceChoices, key = { index, _ -> index }) { index, sequence ->
                         val first = sequence.first()
-                        TextButton(
-                            onClick = {
-                                selected = sequence.toSet()
-                                sequenceInfo = "연속 사진 ${sequence.size}장을 모았습니다. GIF 버튼을 누르면 동영상이 됩니다."
-                                showSequences = false
-                                vm.setShowAllPhotos(true)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("${formatClock(first.dateTaken)} · ${sequence.size}장")
+                        Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .toggleable(
+                                        value = index in checkedSequences,
+                                        onValueChange = { on ->
+                                            checkedSequences = if (on) {
+                                                checkedSequences + index
+                                            } else {
+                                                checkedSequences - index
+                                            }
+                                        }
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = index in checkedSequences,
+                                    onCheckedChange = null
+                                )
+                                Text(
+                                    "${formatClock(first.dateTaken)} · ${sequence.size}장",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = {
+                                    editingSequence = sequence
+                                    includedInEdit = sequence.toSet()
+                                }) { Text("편집") }
+                            }
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(start = 40.dp, top = 4.dp)
+                            ) {
+                                items(sequence, key = { it.id }) { photo ->
+                                    AsyncImage(
+                                        model = photo.uri,
+                                        contentDescription = photo.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(56.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             },
             confirmButton = {
+                TextButton(
+                    onClick = {
+                        val combined = checkedSequences
+                            .flatMap { index -> sequenceChoices.getOrNull(index).orEmpty() }
+                            .toSet()
+                        selected = combined
+                        sequenceInfo = "연속 묶음 ${checkedSequences.size}개를 합쳐 ${combined.size}장을 모았습니다. GIF 버튼을 누르면 동영상이 됩니다."
+                        showSequences = false
+                        vm.setShowAllPhotos(true)
+                    },
+                    enabled = checkedSequences.isNotEmpty()
+                ) { Text("선택 묶음 합치기") }
+            },
+            dismissButton = {
                 TextButton(onClick = { showSequences = false }) { Text("닫기") }
+            }
+        )
+    }
+
+    editingSequence?.let { sequence ->
+        AlertDialog(
+            onDismissRequest = { editingSequence = null },
+            title = { Text("연속 사진 편집") },
+            text = {
+                Column {
+                    Text(
+                        "사진을 탭하면 포함/제외가 바뀝니다. 포함 ${includedInEdit.size}장",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 400.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(sequence.chunked(3), key = { row -> row.first().id }) { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                row.forEach { photo ->
+                                    val included = photo in includedInEdit
+                                    Card(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(96.dp)
+                                            .toggleable(
+                                                value = included,
+                                                onValueChange = { on ->
+                                                    includedInEdit = if (on) {
+                                                        includedInEdit + photo
+                                                    } else {
+                                                        includedInEdit - photo
+                                                    }
+                                                }
+                                            )
+                                    ) {
+                                        Box {
+                                            AsyncImage(
+                                                model = photo.uri,
+                                                contentDescription = photo.name,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.primaryContainer,
+                                                modifier = Modifier.align(Alignment.TopStart)
+                                            ) {
+                                                Text(
+                                                    "${sequence.indexOf(photo) + 1}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            if (!included) {
+                                                Surface(
+                                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                                                    modifier = Modifier.fillMaxSize()
+                                                ) {}
+                                                Text(
+                                                    "제외",
+                                                    color = MaterialTheme.colorScheme.error,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    modifier = Modifier.align(Alignment.Center)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                repeat(3 - row.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        selected = includedInEdit
+                        sequenceInfo = "연속 사진 ${includedInEdit.size}장을 모았습니다. GIF 버튼을 누르면 동영상이 됩니다."
+                        editingSequence = null
+                        showSequences = false
+                        vm.setShowAllPhotos(true)
+                    },
+                    enabled = includedInEdit.isNotEmpty()
+                ) { Text("이 묶음 선택") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingSequence = null }) { Text("취소") }
             }
         )
     }
