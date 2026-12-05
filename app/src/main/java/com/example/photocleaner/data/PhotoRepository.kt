@@ -20,6 +20,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
 
+data class LoadResult(
+    val photos: List<Photo>,
+    val cacheHits: Int
+)
+
 class PhotoRepository(
     private val context: Context,
     private val store: PhotoStore
@@ -35,13 +40,14 @@ class PhotoRepository(
      * EXIF는 스캔에서 제외하고 미리보기에서 필요할 때만 읽습니다.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    suspend fun load(onProgress: (Int, Int) -> Unit): List<Photo> = withContext(Dispatchers.IO) {
+    suspend fun load(onProgress: (Int, Int) -> Unit): LoadResult = withContext(Dispatchers.IO) {
         val photos = queryPhotos()
         val total = photos.size
-        if (total == 0) return@withContext emptyList()
+        if (total == 0) return@withContext LoadResult(emptyList(), 0)
 
         val cache = store.readCache()
         val entries = arrayOfNulls<CacheEntry>(total)
+        val reusedFlags = BooleanArray(total)
         val done = AtomicInteger(0)
         val workers = Dispatchers.IO.limitedParallelism(4)
 
@@ -57,6 +63,7 @@ class PhotoRepository(
                             cached.dateModified == photo.dateModified &&
                             cached.dHash != 0L &&
                             (cached.sha256.isNotEmpty() || cached.partialHash.isNotEmpty())
+                        if (reusable) reusedFlags[index] = true
                         entries[index] = if (reusable) {
                             cached!!
                         } else {
@@ -104,10 +111,11 @@ class PhotoRepository(
         }
         store.writeCache(cacheToSave)
 
-        photos.mapIndexed { index, photo ->
+        val resultPhotos = photos.mapIndexed { index, photo ->
             val entry = entries[index]!!
             photo.copy(sha256 = entry.sha256, dHash = entry.dHash)
         }
+        LoadResult(resultPhotos, reusedFlags.count { it })
     }
 
     /** 미리보기에서만 EXIF를 읽습니다. */

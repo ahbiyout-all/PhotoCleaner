@@ -245,7 +245,8 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         onToggle = { photo ->
                             selected = if (photo in selected) selected - photo else selected + photo
                         },
-                        onPreview = { preview = it }
+                        onPreview = { preview = it },
+                        onSelectOthers = { others -> selected = selected + others }
                     )
                 }
             }
@@ -315,7 +316,8 @@ private fun GroupCard(
     group: Grouping.PhotoGroup<Photo>,
     selected: Set<Photo>,
     onToggle: (Photo) -> Unit,
-    onPreview: (Photo) -> Unit
+    onPreview: (Photo) -> Unit,
+    onSelectOthers: (List<Photo>) -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -324,9 +326,21 @@ private fun GroupCard(
                     "${group.items.size}장 · ${formatSize(group.items.sumOf { it.size })}",
                 style = MaterialTheme.typography.titleMedium
             )
+            val best = group.items.maxWithOrNull(
+                compareBy<Photo> { it.size }
+                    .thenBy { it.width.toLong() * it.height }
+                    .thenByDescending { it.dateTaken }
+            )
+            var expanded by remember(group.key) { mutableStateOf(false) }
+            val visibleItems = if (expanded) group.items else group.items.take(30)
+            if (best != null && group.items.size > 1) {
+                TextButton(onClick = { onSelectOthers(group.items - best) }) {
+                    Text("추천 1장 유지하고 나머지 선택")
+                }
+            }
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(group.items, key = { it.id }) { photo ->
+                items(visibleItems, key = { it.id }) { photo ->
                     val checked = photo in selected
                     Card(
                         modifier = Modifier
@@ -346,6 +360,18 @@ private fun GroupCard(
                                     modifier = Modifier.fillMaxSize()
                                 ) {}
                             }
+                            if (best != null && photo.id == best.id) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    modifier = Modifier.align(Alignment.TopStart)
+                                ) {
+                                    Text(
+                                        "유지추천",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                             IconButton(
                                 onClick = { onPreview(photo) },
                                 modifier = Modifier.align(Alignment.TopEnd)
@@ -354,6 +380,11 @@ private fun GroupCard(
                             }
                         }
                     }
+                }
+            }
+            if (group.items.size > 30) {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "접기" else "전체 ${group.items.size}장 보기")
                 }
             }
         }

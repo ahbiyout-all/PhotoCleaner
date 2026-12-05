@@ -74,9 +74,10 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
             val startedAt = System.currentTimeMillis()
             _uiState.value = _uiState.value.copy(scanning = true, message = null)
             try {
-                val photos = repository.load { done, total ->
+                val result = repository.load { done, total ->
                     _uiState.value = _uiState.value.copy(progress = done, total = total)
                 }
+                val photos = result.photos
                 val groups = Grouping.group(
                     items = photos,
                     id = { it.id },
@@ -93,7 +94,8 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
                         "사진을 찾지 못했습니다."
                     } else {
                         "총 ${photos.size}장 분석 · ${groups.size}개 그룹 발견 · " +
-                            "%.1f초".format((System.currentTimeMillis() - startedAt) / 1000.0)
+                            "%.1f초".format((System.currentTimeMillis() - startedAt) / 1000.0) +
+                            " · 캐시 ${result.cacheHits}장 재사용"
                     }
                 )
             } catch (e: Exception) {
