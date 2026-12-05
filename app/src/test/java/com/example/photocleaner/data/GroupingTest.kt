@@ -32,8 +32,8 @@ class GroupingTest {
     @Test
     fun groups_similar_items_within_threshold() {
         val items = listOf(
-            Item(1, "a", 0b0000L),
-            Item(2, "b", 0b0001L),
+            Item(1, "a", 0b1000L),
+            Item(2, "b", 0b1001L),
             Item(3, "c", 0b1111L)
         )
         val groups = group(items, threshold = 1)
