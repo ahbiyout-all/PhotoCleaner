@@ -35,7 +35,7 @@ enum class GroupFilter(val label: String) {
     SIMILAR("유사")
 }
 
-const val BLUR_THRESHOLD = 100.0
+const val BLUR_THRESHOLD = 600.0
 
 class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
 
@@ -180,8 +180,8 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
                     (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
             }
             if (items.size < if (state.blurOnly) 1 else 2) return@mapNotNull null
-            group.copy(items = sortItems(items, state.sort))
-        }.sortedWith(groupComparator(state.sort))
+            group.copy(items = sortItems(items, state.sort, state.blurOnly))
+        }.sortedWith(groupComparator(state.sort, state.blurOnly))
     }
 
     fun visiblePhotos(state: UiState = _uiState.value): List<Photo> {
@@ -195,6 +195,9 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
                 (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
                 (!state.blurOnly || (photo.blurScore >= 0 && photo.blurScore < BLUR_THRESHOLD)) &&
                 (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
+        }
+        if (state.blurOnly) {
+            return filtered.sortedBy { it.blurScore }
         }
         return when (state.sort) {
             SortMode.DATE_DESC -> filtered.sortedByDescending { it.dateTaken }
@@ -230,21 +233,31 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
         }
     }
 
-    private fun sortItems(items: List<Photo>, sort: SortMode): List<Photo> = when (sort) {
+    private fun sortItems(items: List<Photo>, sort: SortMode, blurOnly: Boolean = false): List<Photo> {
+        if (blurOnly) return items.sortedBy { it.blurScore }
+        return when (sort) {
         SortMode.DATE_DESC -> items.sortedByDescending { it.dateTaken }
         SortMode.SIZE_DESC -> items.sortedByDescending { it.size }
-        SortMode.NAME_ASC -> items.sortedBy { it.name.lowercase() }
+            SortMode.NAME_ASC -> items.sortedBy { it.name.lowercase() }
+        }
     }
 
-    private fun groupComparator(sort: SortMode): Comparator<Grouping.PhotoGroup<Photo>> = when (sort) {
+    private fun groupComparator(sort: SortMode, blurOnly: Boolean = false): Comparator<Grouping.PhotoGroup<Photo>> {
+        if (blurOnly) {
+            return compareBy<Grouping.PhotoGroup<Photo>> { group ->
+                group.items.minOfOrNull { it.blurScore } ?: Double.MAX_VALUE
+            }
+        }
+        return when (sort) {
         SortMode.DATE_DESC -> compareByDescending<Grouping.PhotoGroup<Photo>> { group ->
             group.items.maxOfOrNull { it.dateTaken } ?: 0L
         }
         SortMode.SIZE_DESC -> compareByDescending<Grouping.PhotoGroup<Photo>> { group ->
             group.items.sumOf { it.size }
         }
-        SortMode.NAME_ASC -> compareBy<Grouping.PhotoGroup<Photo>> { group ->
-            group.items.firstOrNull()?.name?.lowercase() ?: ""
+            SortMode.NAME_ASC -> compareBy<Grouping.PhotoGroup<Photo>> { group ->
+                group.items.firstOrNull()?.name?.lowercase() ?: ""
+            }
         }
     }
 }
