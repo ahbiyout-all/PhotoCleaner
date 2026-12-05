@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.example.photocleaner.data.GifCreator
 import com.example.photocleaner.data.PhotoRepository
 import com.example.photocleaner.data.PhotoStore
 import com.example.photocleaner.ui.PhotoCleanerTheme
@@ -20,7 +21,7 @@ class MainActivity : ComponentActivity() {
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return PhotoViewModel(repository) as T
+                return PhotoViewModel(repository, GifCreator(this@MainActivity)) as T
             }
         }
         val vm = ViewModelProvider(this, factory)[PhotoViewModel::class.java]

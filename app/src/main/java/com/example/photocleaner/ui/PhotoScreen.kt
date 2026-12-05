@@ -93,6 +93,10 @@ fun PhotoScreen(vm: PhotoViewModel) {
         vm.onDeleteResult(result.resultCode == Activity.RESULT_OK)
     }
 
+    LaunchedEffect(state.gifReady) {
+        if (state.gifReady > 0) selected = emptySet()
+    }
+
     LaunchedEffect(Unit) {
         vm.deleteRequest.collect { sender ->
             deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
@@ -271,6 +275,17 @@ fun PhotoScreen(vm: PhotoViewModel) {
             }
 
             if (selected.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { vm.makeGif(selected.toList()) },
+                    enabled = !state.makingGif && !state.scanning,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        if (state.makingGif) "GIF 만드는 중…" else "움직이는 GIF 만들기 (${selected.size}장)"
+                    )
+                }
                 Button(
                     onClick = { confirmDelete = true },
                     colors = ButtonDefaults.buttonColors(
@@ -286,6 +301,25 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 }
             }
 
+
+            if (state.makingGif) {
+                val gifProgress = if (state.gifTotal > 0) {
+                    state.gifProgress.toFloat() / state.gifTotal
+                } else {
+                    0f
+                }
+                LinearProgressIndicator(
+                    progress = { gifProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                Text(
+                    "GIF 만드는 중… ${state.gifProgress}/${state.gifTotal} 프레임",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
 
             if (state.showAllPhotos) {
                 LazyColumn(

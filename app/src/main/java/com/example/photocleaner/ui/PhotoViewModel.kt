@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.photocleaner.data.DeleteRecord
 import com.example.photocleaner.data.ExifInfo
+import com.example.photocleaner.data.GifCreator
 import com.example.photocleaner.data.Grouping
 import com.example.photocleaner.data.Photo
 import com.example.photocleaner.data.PhotoRepository
@@ -37,7 +38,10 @@ enum class GroupFilter(val label: String) {
 
 const val BLUR_THRESHOLD = 600.0
 
-class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
+class PhotoViewModel(
+    private val repository: PhotoRepository,
+    private val gifCreator: GifCreator
+) : ViewModel() {
 
     data class UiState(
         val scanning: Boolean = false,
@@ -54,6 +58,10 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
         val showAllPhotos: Boolean = false,
         val allPhotos: List<Photo> = emptyList(),
         val scanStage: String = "",
+        val makingGif: Boolean = false,
+        val gifProgress: Int = 0,
+        val gifTotal: Int = 0,
+        val gifReady: Int = 0,
         val bucket: String? = null,
         val deleteLog: List<DeleteRecord> = emptyList(),
         val message: String? = null
@@ -203,6 +211,34 @@ class PhotoViewModel(private val repository: PhotoRepository) : ViewModel() {
             SortMode.DATE_DESC -> filtered.sortedByDescending { it.dateTaken }
             SortMode.SIZE_DESC -> filtered.sortedByDescending { it.size }
             SortMode.NAME_ASC -> filtered.sortedBy { it.name.lowercase() }
+        }
+    }
+
+    fun makeGif(photos: List<Photo>) {
+        if (photos.isEmpty() || _uiState.value.makingGif) return
+        val targets = photos.sortedBy { it.dateTaken }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                makingGif = true,
+                gifProgress = 0,
+                gifTotal = 0,
+                message = null
+            )
+            try {
+                val result = gifCreator.createGif(targets) { done, total ->
+                    _uiState.value = _uiState.value.copy(gifProgress = done, gifTotal = total)
+                }
+                _uiState.value = _uiState.value.copy(
+                    makingGif = false,
+                    gifReady = _uiState.value.gifReady + 1,
+                    message = "움직이는 GIF 저장 완료 · ${targets.size}장 · ${formatBytes(result.bytes.coerceAtLeast(0L))}"
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    makingGif = false,
+                    message = "GIF 만들기에 실패했습니다: ${e.message}"
+                )
+            }
         }
     }
 
