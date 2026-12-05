@@ -134,13 +134,13 @@ class PhotoRepository(
         // 1,000장씩 페이지로 읽어 전체 사진이 많아도 한 번에 커서를 다 펼치지 않습니다.
         while (true) {
             val queryArgs = Bundle().apply {
-                putInt(MediaStore.QUERY_ARG_LIMIT, PAGE_SIZE)
-                putInt(MediaStore.QUERY_ARG_OFFSET, offset)
+                putInt(ContentResolver.QUERY_ARG_LIMIT, PAGE_SIZE)
+                putInt(ContentResolver.QUERY_ARG_OFFSET, offset)
                 putStringArray(
-                    MediaStore.QUERY_ARG_SORT_COLUMNS,
+                    ContentResolver.QUERY_ARG_SORT_COLUMNS,
                     arrayOf(MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media._ID)
                 )
-                putInt(MediaStore.QUERY_ARG_SORT_DIRECTION, MediaStore.QUERY_SORT_DIRECTION_DESCENDING)
+                putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
             }
 
             var addedInPage = 0
