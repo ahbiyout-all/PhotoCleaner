@@ -8,6 +8,8 @@ on:
 
 jobs:
   build:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -64,3 +66,14 @@ jobs:
           name: photo-cleaner-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish debug APK release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: autobuild-debug
+          name: PhotoCleaner debug APK (autobuild)
+          body: |
+            자동 빌드된 debug APK입니다.
+            커밋: ${{ github.sha }}
+          files: app/build/outputs/apk/debug/app-debug.apk
