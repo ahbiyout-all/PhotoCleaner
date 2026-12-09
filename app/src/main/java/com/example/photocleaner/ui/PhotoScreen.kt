@@ -116,8 +116,16 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var editingSequence by remember { mutableStateOf<List<Photo>?>(null) }
     var includedInEdit by remember { mutableStateOf<Set<Photo>>(emptySet()) }
     var controlsExpanded by remember { mutableStateOf(true) }
-    val visibleGroups = vm.visibleGroups(state)
-    val visiblePhotos = vm.visiblePhotos(state)
+    var showSelectedOnly by remember { mutableStateOf(false) }
+    val baseGroups = vm.visibleGroups(state)
+    val basePhotos = vm.visiblePhotos(state)
+    val visibleGroups = if (showSelectedOnly) {
+        baseGroups.mapNotNull { g ->
+            val items = g.items.filter { it in selected }
+            if (items.isEmpty()) null else g.copy(items = items)
+        }
+    } else baseGroups
+    val visiblePhotos = if (showSelectedOnly) basePhotos.filter { it in selected } else basePhotos
     LaunchedEffect(state.gifReady) {
         if (state.gifReady > 0) {
             selected = emptySet()
@@ -296,9 +304,29 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     }
                     item {
                         FilterChip(
-                            selected = state.blurOnly,
-                            onClick = { vm.setBlurOnly(!state.blurOnly) },
-                            label = { Text("흐린 사진만") }
+                            selected = state.blurMode != BlurMode.ALL,
+                            onClick = {
+                                val modes = BlurMode.values()
+                                vm.setBlurMode(modes[(modes.indexOf(state.blurMode) + 1) % modes.size])
+                            },
+                            label = { Text(state.blurMode.label) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.sizeFilter != SizeFilter.ALL,
+                            onClick = {
+                                val modes = SizeFilter.values()
+                                vm.setSizeFilter(modes[(modes.indexOf(state.sizeFilter) + 1) % modes.size])
+                            },
+                            label = { Text(state.sizeFilter.label) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = showSelectedOnly,
+                            onClick = { showSelectedOnly = !showSelectedOnly },
+                            label = { Text("선택한 것만") }
                         )
                     }
                 }
@@ -431,7 +459,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 ) {
                     item {
                         Text(
-                            "전체 사진 ${visiblePhotos.size}장",
+                            if (showSelectedOnly) "선택한 사진 ${visiblePhotos.size}장" else "전체 사진 ${visiblePhotos.size}장",
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(

@@ -37,6 +37,19 @@ enum class GroupFilter(val label: String) {
     SIMILAR("유사")
 }
 
+enum class SizeFilter(val label: String, val minBytes: Long) {
+    ALL("전체 크기", 0L),
+    MB1("1MB+", 1_000_000L),
+    MB5("5MB+", 5_000_000L),
+    MB10("10MB+", 10_000_000L)
+}
+
+enum class BlurMode(val label: String) {
+    ALL("선명도 전체"),
+    BLURRY_ONLY("흐린 사진만"),
+    SHARP_ONLY("선명한 사진만")
+}
+
 const val BLUR_THRESHOLD = 600.0
 
 class PhotoViewModel(
@@ -55,8 +68,9 @@ class PhotoViewModel(
         val sort: SortMode = SortMode.DATE_DESC,
         val groupFilter: GroupFilter = GroupFilter.ALL,
         val dateFilter: DateFilter = DateFilter.ALL,
+        val sizeFilter: SizeFilter = SizeFilter.ALL,
         val excludeScreenshots: Boolean = false,
-        val blurOnly: Boolean = false,
+        val blurMode: BlurMode = BlurMode.ALL,
         val showAllPhotos: Boolean = false,
         val allPhotos: List<Photo> = emptyList(),
         val scanStage: String = "",
@@ -155,8 +169,12 @@ class PhotoViewModel(
         _uiState.value = _uiState.value.copy(showAllPhotos = value)
     }
 
-    fun setBlurOnly(value: Boolean) {
-        _uiState.value = _uiState.value.copy(blurOnly = value)
+    fun setBlurMode(value: BlurMode) {
+        _uiState.value = _uiState.value.copy(blurMode = value)
+    }
+
+    fun setSizeFilter(value: SizeFilter) {
+        _uiState.value = _uiState.value.copy(sizeFilter = value)
     }
 
     fun setDateFilter(filter: DateFilter) {
@@ -189,13 +207,15 @@ class PhotoViewModel(
             val items = group.items.filter { photo ->
                 (state.bucket == null || photo.bucket == state.bucket) &&
                     (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
-                    (!state.blurOnly || (photo.blurScore >= 0 && photo.blurScore < BLUR_THRESHOLD)) &&
+                    matchesBlur(photo, state.blurMode) &&
+                    (photo.size >= state.sizeFilter.minBytes) &&
                     (cutoff == null || photo.dateTaken >= cutoff) &&
                     (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
             }
-            if (items.size < if (state.blurOnly) 1 else 2) return@mapNotNull null
-            group.copy(items = sortItems(items, state.sort, state.blurOnly))
-        }.sortedWith(groupComparator(state.sort, state.blurOnly))
+            val minSize = if (state.blurMode == BlurMode.BLURRY_ONLY) 1 else 2
+            if (items.size < minSize) return@mapNotNull null
+            group.copy(items = sortItems(items, state.sort, state.blurMode == BlurMode.BLURRY_ONLY))
+        }.sortedWith(groupComparator(state.sort, state.blurMode == BlurMode.BLURRY_ONLY))
     }
 
     fun visiblePhotos(state: UiState = _uiState.value): List<Photo> {
@@ -207,10 +227,11 @@ class PhotoViewModel(
             (state.bucket == null || photo.bucket == state.bucket) &&
                 (cutoff == null || photo.dateTaken >= cutoff) &&
                 (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
-                (!state.blurOnly || (photo.blurScore >= 0 && photo.blurScore < BLUR_THRESHOLD)) &&
+                matchesBlur(photo, state.blurMode) &&
+                (photo.size >= state.sizeFilter.minBytes) &&
                 (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
         }
-        if (state.blurOnly) {
+        if (state.blurMode == BlurMode.BLURRY_ONLY) {
             return filtered.sortedBy { it.blurScore }
         }
         return when (state.sort) {
@@ -218,6 +239,12 @@ class PhotoViewModel(
             SortMode.SIZE_DESC -> filtered.sortedByDescending { it.size }
             SortMode.NAME_ASC -> filtered.sortedBy { it.name.lowercase() }
         }
+    }
+
+    private fun matchesBlur(photo: Photo, mode: BlurMode): Boolean = when (mode) {
+        BlurMode.ALL -> true
+        BlurMode.BLURRY_ONLY -> photo.blurScore >= 0 && photo.blurScore < BLUR_THRESHOLD
+        BlurMode.SHARP_ONLY -> photo.blurScore < 0 || photo.blurScore >= BLUR_THRESHOLD
     }
 
     fun makeGif(photos: List<Photo>) {
