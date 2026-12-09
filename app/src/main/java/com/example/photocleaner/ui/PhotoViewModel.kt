@@ -1,6 +1,7 @@
 package com.example.photocleaner.ui
 
 import android.content.IntentSender
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.photocleaner.data.DeleteRecord
@@ -10,6 +11,8 @@ import com.example.photocleaner.data.Grouping
 import com.example.photocleaner.data.Mp4Creator
 import com.example.photocleaner.data.Photo
 import com.example.photocleaner.data.PhotoRepository
+import com.example.photocleaner.data.TrashEntry
+import com.example.photocleaner.data.TrashRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -55,7 +58,8 @@ const val BLUR_THRESHOLD = 600.0
 class PhotoViewModel(
     private val repository: PhotoRepository,
     private val gifCreator: GifCreator,
-    private val mp4Creator: Mp4Creator
+    private val mp4Creator: Mp4Creator,
+    private val trashRepository: TrashRepository
 ) : ViewModel() {
 
     data class UiState(
@@ -84,6 +88,10 @@ class PhotoViewModel(
         val videoReady: Int = 0,
         val bucket: String? = null,
         val deleteLog: List<DeleteRecord> = emptyList(),
+        val trashEntries: List<TrashEntry> = emptyList(),
+        val movingToTrash: Boolean = false,
+        val trashProgress: Int = 0,
+        val trashTotal: Int = 0,
         val message: String? = null
     )
 
@@ -94,6 +102,7 @@ class PhotoViewModel(
     val deleteRequest: SharedFlow<IntentSender> = _deleteRequest.asSharedFlow()
 
     private var pendingDelete: List<Photo> = emptyList()
+    private var pendingTrashEntries: List<TrashEntry> = emptyList()
 
     init {
         viewModelScope.launch {
@@ -101,14 +110,22 @@ class PhotoViewModel(
                 _uiState.value = _uiState.value.copy(deleteLog = log)
             }
         }
+        viewModelScope.launch {
+            runCatching { trashRepository.initialize() }
+            trashRepository.entries.collect { entries ->
+                _uiState.value = _uiState.value.copy(trashEntries = entries)
+            }
+        }
     }
 
     fun scan() {
         if (_uiState.value.scanning) return
+        _uiState.value = _uiState.value.copy(scanning = true, message = null)
         viewModelScope.launch {
-            val startedAt = System.currentTimeMillis()
-            _uiState.value = _uiState.value.copy(scanning = true, message = null)
             try {
+                // 권한이 막 부여된 경우에도 휴지통 목록을 다시 정리합니다.
+                trashRepository.initialize()
+                val startedAt = System.currentTimeMillis()
                 val result = repository.load(
                     onProgress = { done, total ->
                         _uiState.value = _uiState.value.copy(progress = done, total = total)
@@ -304,16 +321,65 @@ class PhotoViewModel(
     }
 
     fun delete(photos: List<Photo>) {
-        if (photos.isEmpty()) return
-        val sender = repository.createDeleteIntentSender(photos)
-        if (sender != null) {
-            pendingDelete = photos
-            _deleteRequest.tryEmit(sender)
-        } else {
-            viewModelScope.launch {
-                repository.deleteLegacy(photos)
+        if (photos.isEmpty() || _uiState.value.movingToTrash) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                movingToTrash = true,
+                trashProgress = 0,
+                trashTotal = photos.size,
+                message = null
+            )
+            var entries: List<TrashEntry> = emptyList()
+            try {
+                // 원본을 지우기 전에 휴지통에 복사해 둡니다.
+                entries = trashRepository.prepareTrash(photos) { done, total ->
+                    _uiState.value = _uiState.value.copy(trashProgress = done, trashTotal = total)
+                }
+                pendingDelete = photos
+                pendingTrashEntries = entries
+                _uiState.value = _uiState.value.copy(
+                    movingToTrash = false,
+                    message = "휴지통으로 옮겼습니다. 시스템 확인 창에서 삭제를 승인해 주세요."
+                )
+                val sender = runCatching { repository.createDeleteIntentSender(photos) }.getOrNull()
+                when {
+                    sender != null -> _deleteRequest.tryEmit(sender)
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> {
+                        // 구버전: 앱이 직접 삭제합니다.
+                        val records = repository.deleteLegacy(photos)
+                        val succeeded = mutableListOf<TrashEntry>()
+                        val failed = mutableListOf<TrashEntry>()
+                        entries.forEachIndexed { index, entry ->
+                            if (records.getOrNull(index)?.success == true) {
+                                succeeded += entry
+                            } else {
+                                failed += entry
+                            }
+                        }
+                        trashRepository.commitTrash(succeeded)
+                        trashRepository.discardTrash(failed)
+                        pendingDelete = emptyList()
+                        pendingTrashEntries = emptyList()
+                        scan()
+                    }
+                    else -> {
+                        // 시스템 삭제 요청을 만들지 못했습니다. 휴지통 사본을 정리합니다.
+                        trashRepository.discardTrash(entries)
+                        pendingDelete = emptyList()
+                        pendingTrashEntries = emptyList()
+                        _uiState.value = _uiState.value.copy(
+                            message = "삭제 요청을 만들지 못했습니다. 사진은 그대로 남아 있습니다."
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                if (entries.isNotEmpty()) trashRepository.discardTrash(entries)
                 pendingDelete = emptyList()
-                scan()
+                pendingTrashEntries = emptyList()
+                _uiState.value = _uiState.value.copy(
+                    movingToTrash = false,
+                    message = "휴지통으로 이동하지 못했습니다: ${e.message}"
+                )
             }
         }
     }
@@ -321,12 +387,53 @@ class PhotoViewModel(
     /** 시스템 삭제 창 결과를 받은 뒤 호출합니다. */
     fun onDeleteResult(success: Boolean) {
         val photos = pendingDelete
+        val entries = pendingTrashEntries
         pendingDelete = emptyList()
-        if (photos.isNotEmpty()) {
-            viewModelScope.launch {
-                repository.recordDeleteResult(photos, success)
-                scan()
+        pendingTrashEntries = emptyList()
+        if (photos.isEmpty()) return
+        viewModelScope.launch {
+            if (success) {
+                trashRepository.commitTrash(entries)
+                repository.recordDeleteResult(photos, true)
+                _uiState.value = _uiState.value.copy(
+                    message = "휴지통으로 이동했습니다 · ${photos.size}장 · 30일 후 자동 삭제"
+                )
+            } else {
+                trashRepository.discardTrash(entries)
+                _uiState.value = _uiState.value.copy(message = "삭제를 취소했습니다. 사진은 그대로 남아 있습니다.")
             }
+            scan()
+        }
+    }
+
+    fun restoreTrash(entry: TrashEntry) {
+        viewModelScope.launch {
+            val ok = trashRepository.restore(entry)
+            _uiState.value = _uiState.value.copy(
+                message = if (ok) "복원했습니다: ${entry.fileName}" else "복원하지 못했습니다: ${entry.fileName}"
+            )
+            if (ok) scan()
+        }
+    }
+
+    fun deleteTrashPermanently(entry: TrashEntry) {
+        viewModelScope.launch {
+            trashRepository.deletePermanently(entry)
+            _uiState.value = _uiState.value.copy(message = "휴지통에서 완전 삭제했습니다: ${entry.fileName}")
+        }
+    }
+
+    fun emptyTrash() {
+        viewModelScope.launch {
+            trashRepository.emptyTrash()
+            _uiState.value = _uiState.value.copy(message = "휴지통을 비웠습니다.")
+        }
+    }
+
+    /** 휴지통을 열 때 만료된 항목을 정리하고 목록을 새로고칩니다. */
+    fun refreshTrash() {
+        viewModelScope.launch {
+            runCatching { trashRepository.initialize() }
         }
     }
 

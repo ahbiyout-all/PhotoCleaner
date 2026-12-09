@@ -9,6 +9,7 @@ import com.example.photocleaner.data.GifCreator
 import com.example.photocleaner.data.Mp4Creator
 import com.example.photocleaner.data.PhotoRepository
 import com.example.photocleaner.data.PhotoStore
+import com.example.photocleaner.data.TrashRepository
 import com.example.photocleaner.ui.PhotoCleanerTheme
 import com.example.photocleaner.ui.PhotoScreen
 import com.example.photocleaner.ui.PhotoViewModel
@@ -19,10 +20,11 @@ class MainActivity : ComponentActivity() {
 
         val store = PhotoStore(this)
         val repository = PhotoRepository(this, store)
+        val trashRepository = TrashRepository(this)
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return PhotoViewModel(repository, GifCreator(this@MainActivity), Mp4Creator(this@MainActivity)) as T
+                return PhotoViewModel(repository, GifCreator(this@MainActivity), Mp4Creator(this@MainActivity), trashRepository) as T
             }
         }
         val vm = ViewModelProvider(this, factory)[PhotoViewModel::class.java]

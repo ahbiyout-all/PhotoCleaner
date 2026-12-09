@@ -66,6 +66,8 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.example.photocleaner.data.Grouping
 import com.example.photocleaner.data.Photo
+import com.example.photocleaner.data.TrashEntry
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,16 +78,23 @@ fun PhotoScreen(vm: PhotoViewModel) {
     val context = LocalContext.current
     val state by vm.uiState.collectAsState()
 
-    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.READ_MEDIA_IMAGES
-    } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
+    val permissions = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
+            Manifest.permission.READ_MEDIA_IMAGES
+        )
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> arrayOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        )
+        else -> arrayOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE
+        )
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        if (result.values.all { it }) {
             vm.scan()
         } else {
             Toast.makeText(context, "사진 접근 권한이 필요합니다.", Toast.LENGTH_SHORT).show()
@@ -108,6 +117,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var preview by remember { mutableStateOf<Photo?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
+    var showTrash by remember { mutableStateOf(false) }
     var bucketExpanded by remember { mutableStateOf(false) }
     var sequenceChoices by remember { mutableStateOf<List<List<Photo>>>(emptyList()) }
     var showSequences by remember { mutableStateOf(false) }
@@ -167,9 +177,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     Button(
                         onClick = {
                             sequenceInfo = null
-                            permissionLauncher.launch(permission)
+                            permissionLauncher.launch(permissions)
                         },
-                        enabled = !state.scanning,
+                        enabled = !state.scanning && !state.movingToTrash,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(if (state.scanning) "분석 중..." else "스캔 시작", maxLines = 1)
@@ -185,7 +195,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                 showSequences = true
                             }
                         },
-                        enabled = !state.scanning && visiblePhotos.isNotEmpty(),
+                        enabled = !state.scanning && !state.movingToTrash && visiblePhotos.isNotEmpty(),
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("연속 사진 찾기", maxLines = 1)
@@ -216,6 +226,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     Spacer(Modifier.weight(1f))
                     if (state.scanning) {
                         Text("분석 중 ${state.progress}/${state.total}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { vm.refreshTrash(); showTrash = true }) {
+                        Text("휴지통 ${state.trashEntries.size}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -363,8 +376,8 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { showLog = true }) {
-                        Text("삭제 기록 ${state.deleteLog.size}")
+                    TextButton(onClick = { vm.refreshTrash(); showTrash = true }) {
+                        Text("휴지통 ${state.trashEntries.size}")
                     }
                 }
             }
@@ -401,34 +414,43 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 ) {
                     OutlinedButton(
                         onClick = { vm.makeGif(selected.toList()) },
-                        enabled = !state.makingGif && !state.makingVideo && !state.scanning,
+                        enabled = !state.makingGif && !state.makingVideo && !state.scanning && !state.movingToTrash,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(if (state.makingGif) "GIF 만드는 중…" else "GIF 만들기", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = { vm.makeMp4(selected.toList()) },
-                        enabled = !state.makingVideo && !state.makingGif && !state.scanning,
+                        enabled = !state.makingVideo && !state.makingGif && !state.scanning && !state.movingToTrash,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(if (state.makingVideo) "MP4 만드는 중…" else "MP4 만들기", maxLines = 1)
                     }
                     Button(
                         onClick = { confirmDelete = true },
+                        enabled = !state.movingToTrash && !state.scanning,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error
                         ),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("삭제(${selected.size})", maxLines = 1)
+                        Text("휴지통(${selected.size})", maxLines = 1)
                     }
                 }
             }
 
 
-            if (state.makingGif || state.makingVideo) {
-                val doneFrames = if (state.makingVideo) state.videoProgress else state.gifProgress
-                val totalFrames = if (state.makingVideo) state.videoTotal else state.gifTotal
+            if (state.makingGif || state.makingVideo || state.movingToTrash) {
+                val doneFrames = when {
+                    state.movingToTrash -> state.trashProgress
+                    state.makingVideo -> state.videoProgress
+                    else -> state.gifProgress
+                }
+                val totalFrames = when {
+                    state.movingToTrash -> state.trashTotal
+                    state.makingVideo -> state.videoTotal
+                    else -> state.gifTotal
+                }
                 val progressValue = if (totalFrames > 0) {
                     doneFrames.toFloat() / totalFrames
                 } else {
@@ -441,10 +463,10 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                 )
                 Text(
-                    if (state.makingVideo) {
-                        "동영상 만드는 중… $doneFrames/$totalFrames 프레임"
-                    } else {
-                        "GIF 만드는 중… $doneFrames/$totalFrames 프레임"
+                    when {
+                        state.movingToTrash -> "휴지통으로 이동 중… $doneFrames/$totalFrames"
+                        state.makingVideo -> "동영상 만드는 중… $doneFrames/$totalFrames 프레임"
+                        else -> "GIF 만드는 중… $doneFrames/$totalFrames 프레임"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -563,15 +585,20 @@ fun PhotoScreen(vm: PhotoViewModel) {
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("삭제 확인") },
-            text = { Text("선택한 ${selected.size}장의 사진을 삭제할까요? 이 작업은 되돌릴 수 없습니다.") },
+            title = { Text("휴지통으로 이동") },
+            text = {
+                Text(
+                    "선택한 ${selected.size}장을 휴지통으로 옮길까요?\n" +
+                        "30일 동안 보관된 뒤 자동으로 완전 삭제됩니다. 그동안 복원할 수 있습니다."
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     vm.delete(selected.toList())
                     selected = emptySet()
                     confirmDelete = false
                 }) {
-                    Text("삭제", color = MaterialTheme.colorScheme.error)
+                    Text("휴지통으로 이동", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -735,7 +762,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 TextButton(
                     onClick = {
                         selected = includedInEdit
-                        sequenceInfo = "연속 사진 ${includedInEdit.size}장을 모았습니다. GIF 버튼을 누르면 동영상이 됩니다."
+                        sequenceInfo = "연속 사진 ${includedInEdit.size}장을 모았습니다. GIF/MP4 버튼으로 움직이는 파일을 만들 수 있습니다."
                         editingSequence = null
                         showSequences = false
                         vm.setShowAllPhotos(true)
@@ -745,6 +772,77 @@ fun PhotoScreen(vm: PhotoViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = { editingSequence = null }) { Text("취소") }
+            }
+        )
+    }
+
+    if (showTrash) {
+        AlertDialog(
+            onDismissRequest = { showTrash = false },
+            title = { Text("휴지통") },
+            text = {
+                Column {
+                    Text(
+                        "최대 30일 보관 후 자동 삭제 · ${state.trashEntries.size}장 · " +
+                            formatSize(state.trashEntries.sumOf { it.size }),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (state.trashEntries.isEmpty()) {
+                        Text("휴지통이 비어 있습니다.")
+                    } else {
+                        LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                            items(state.trashEntries, key = { it.id }) { entry ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AsyncImage(
+                                        model = File(entry.filePath),
+                                        contentDescription = entry.fileName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(56.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            entry.fileName,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            "${formatSize(entry.size)} · ${daysLeft(entry)}일 남음",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                    TextButton(onClick = { vm.restoreTrash(entry) }) { Text("복원") }
+                                    TextButton(onClick = { vm.deleteTrashPermanently(entry) }) {
+                                        Text("삭제", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    TextButton(onClick = {
+                        showTrash = false
+                        showLog = true
+                    }) {
+                        Text("삭제 기록 보기 (${state.deleteLog.size})")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { vm.emptyTrash() },
+                    enabled = state.trashEntries.isNotEmpty()
+                ) {
+                    Text("휴지통 비우기", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTrash = false }) { Text("닫기") }
             }
         )
     }
@@ -923,12 +1021,17 @@ private fun PhotoPreviewDialog(
                 Row {
                     TextButton(onClick = onDismiss) { Text("닫기") }
                     TextButton(onClick = onDelete) {
-                        Text("이 사진 삭제", color = MaterialTheme.colorScheme.error)
+                        Text("이 사진 휴지통으로", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         }
     }
+}
+
+private fun daysLeft(entry: TrashEntry): Long {
+    val remain = (entry.expiresAt - System.currentTimeMillis()).coerceAtLeast(0L)
+    return (remain + 24L * 60 * 60 * 1000L - 1) / (24L * 60 * 60 * 1000L)
 }
 
 private fun formatSize(bytes: Long): String = when {
