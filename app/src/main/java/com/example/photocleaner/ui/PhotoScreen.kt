@@ -115,6 +115,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var checkedSequences by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var editingSequence by remember { mutableStateOf<List<Photo>?>(null) }
     var includedInEdit by remember { mutableStateOf<Set<Photo>>(emptySet()) }
+    var controlsExpanded by remember { mutableStateOf(true) }
     val visibleGroups = vm.visibleGroups(state)
     val visiblePhotos = vm.visiblePhotos(state)
     LaunchedEffect(state.gifReady) {
@@ -131,7 +132,16 @@ fun PhotoScreen(vm: PhotoViewModel) {
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("사진 정리 · 중복/EXIF") }) }
+        topBar = {
+            TopAppBar(
+                title = { Text("사진 정리 · 중복/EXIF") },
+                actions = {
+                    TextButton(onClick = { controlsExpanded = !controlsExpanded }) {
+                        Text(if (controlsExpanded) "메뉴 접기" else "메뉴 펼치기")
+                    }
+                }
+            )
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -139,47 +149,67 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 .fillMaxSize()
                 .navigationBarsPadding()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {
-                        sequenceInfo = null
-                        permissionLauncher.launch(permission)
-                    },
-                    enabled = !state.scanning,
-                    modifier = Modifier.weight(1f)
+            if (controlsExpanded) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(if (state.scanning) "분석 중..." else "스캔 시작", maxLines = 1)
+                    Button(
+                        onClick = {
+                            sequenceInfo = null
+                            permissionLauncher.launch(permission)
+                        },
+                        enabled = !state.scanning,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (state.scanning) "분석 중..." else "스캔 시작", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val found = Grouping.findSequences(visiblePhotos, { it.dateTaken }, { it.dHash })
+                            if (found.isEmpty()) {
+                                Toast.makeText(context, "연속 촬영 묶음을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                sequenceChoices = found
+                                checkedSequences = emptySet()
+                                showSequences = true
+                            }
+                        },
+                        enabled = !state.scanning && visiblePhotos.isNotEmpty(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("연속 사진 찾기", maxLines = 1)
+                    }
                 }
-                OutlinedButton(
-                    onClick = {
-                        val found = Grouping.findSequences(visiblePhotos, { it.dateTaken }, { it.dHash })
-                        if (found.isEmpty()) {
-                            Toast.makeText(context, "연속 촬영 묶음을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
-                        } else {
-                            sequenceChoices = found
-                            checkedSequences = emptySet()
-                            showSequences = true
-                        }
-                    },
-                    enabled = !state.scanning && visiblePhotos.isNotEmpty(),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("연속 사진 찾기", maxLines = 1)
-                }
-            }
 
-            sequenceInfo?.let { info ->
-                Text(
-                    text = info,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                )
+                sequenceInfo?.let { info ->
+                    Text(
+                        text = info,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+            } else {
+                // 접힌 상태: 최소 정보만 표시
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (state.showAllPhotos) "전체 ${visiblePhotos.size}장" else "그룹 ${visibleGroups.size}개",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (state.scanning) {
+                        Text("분석 중 ${state.progress}/${state.total}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
 
             if (state.scanning) {
@@ -194,7 +224,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     Text(
                         text = state.scanStage,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -203,121 +233,131 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
             }
 
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = { vm.setQuery(it) },
-                label = { Text("파일명 검색") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-            )
+            if (controlsExpanded) {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = { vm.setQuery(it) },
+                    label = { Text("파일명 검색") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                )
 
-            LazyRow(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = !state.showAllPhotos,
-                        onClick = { vm.setShowAllPhotos(false) },
-                        label = { Text("중복·유사 그룹") }
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = state.showAllPhotos,
-                        onClick = { vm.setShowAllPhotos(true) },
-                        label = { Text("전체 사진") }
-                    )
-                }
-                items(GroupFilter.values().toList()) { filter ->
-                    FilterChip(
-                        selected = state.groupFilter == filter,
-                        onClick = { vm.setGroupFilter(filter) },
-                        label = { Text(filter.label) }
-                    )
-                }
-            }
-
-            LazyRow(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                item { Text("기간", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
-                items(DateFilter.values().toList()) { filter ->
-                    FilterChip(
-                        selected = state.dateFilter == filter,
-                        onClick = { vm.setDateFilter(filter) },
-                        label = { Text(filter.label) }
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = state.excludeScreenshots,
-                        onClick = { vm.setExcludeScreenshots(!state.excludeScreenshots) },
-                        label = { Text("스크린샷 제외") }
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = state.blurOnly,
-                        onClick = { vm.setBlurOnly(!state.blurOnly) },
-                        label = { Text("흐린 사진만") }
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(onClick = {
-                    val modes = SortMode.values()
-                    vm.setSort(modes[(modes.indexOf(state.sort) + 1) % modes.size])
-                }) {
-                    Text("정렬: ${state.sort.label}")
-                }
-                Spacer(Modifier.width(8.dp))
-                Box {
-                    Button(onClick = { bucketExpanded = true }) {
-                        Text(if (state.bucket == null) "앨범: 전체" else "앨범: ${state.bucket}")
-                    }
-                    DropdownMenu(
-                        expanded = bucketExpanded,
-                        onDismissRequest = { bucketExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("전체") },
-                            onClick = { vm.setBucket(null); bucketExpanded = false }
+                LazyRow(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = !state.showAllPhotos,
+                            onClick = { vm.setShowAllPhotos(false) },
+                            label = { Text("중복·유사 그룹") }
                         )
-                        state.buckets.forEach { bucket ->
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.showAllPhotos,
+                            onClick = { vm.setShowAllPhotos(true) },
+                            label = { Text("전체 사진") }
+                        )
+                    }
+                    items(GroupFilter.values().toList()) { filter ->
+                        FilterChip(
+                            selected = state.groupFilter == filter,
+                            onClick = { vm.setGroupFilter(filter) },
+                            label = { Text(filter.label) }
+                        )
+                    }
+                }
+
+                LazyRow(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item { Text("기간", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
+                    items(DateFilter.values().toList()) { filter ->
+                        FilterChip(
+                            selected = state.dateFilter == filter,
+                            onClick = { vm.setDateFilter(filter) },
+                            label = { Text(filter.label) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.excludeScreenshots,
+                            onClick = { vm.setExcludeScreenshots(!state.excludeScreenshots) },
+                            label = { Text("스크린샷 제외") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.blurOnly,
+                            onClick = { vm.setBlurOnly(!state.blurOnly) },
+                            label = { Text("흐린 사진만") }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(onClick = {
+                        val modes = SortMode.values()
+                        vm.setSort(modes[(modes.indexOf(state.sort) + 1) % modes.size])
+                    }) {
+                        Text("정렬: ${state.sort.label}")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box {
+                        Button(onClick = { bucketExpanded = true }) {
+                            Text(if (state.bucket == null) "앨범: 전체" else "앨범: ${state.bucket}")
+                        }
+                        DropdownMenu(
+                            expanded = bucketExpanded,
+                            onDismissRequest = { bucketExpanded = false }
+                        ) {
                             DropdownMenuItem(
-                                text = { Text(bucket) },
-                                onClick = { vm.setBucket(bucket); bucketExpanded = false }
+                                text = { Text("전체") },
+                                onClick = { vm.setBucket(null); bucketExpanded = false }
                             )
+                            state.buckets.forEach { bucket ->
+                                DropdownMenuItem(
+                                    text = { Text(bucket) },
+                                    onClick = { vm.setBucket(bucket); bucketExpanded = false }
+                                )
+                            }
                         }
                     }
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { showLog = true }) {
-                    Text("삭제 기록 ${state.deleteLog.size}")
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { showLog = true }) {
+                        Text("삭제 기록 ${state.deleteLog.size}")
+                    }
                 }
             }
 
             if (visibleGroups.isNotEmpty() || visiblePhotos.isNotEmpty()) {
-                Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "선택 ${selected.size}장",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(start = 4.dp, end = 8.dp)
+                    )
                     TextButton(onClick = {
                         selected = if (state.showAllPhotos) {
                             visiblePhotos.toSet()
                         } else {
                             visibleGroups.flatMap { it.items }.toSet()
                         }
-                    }) { Text("보이는 사진 전체 선택") }
+                    }) { Text("전체 선택") }
                     if (selected.isNotEmpty()) {
                         TextButton(onClick = { selected = emptySet() }) { Text("선택 해제") }
                     }
@@ -325,40 +365,35 @@ fun PhotoScreen(vm: PhotoViewModel) {
             }
 
             if (selected.isNotEmpty()) {
-                OutlinedButton(
-                    onClick = { vm.makeGif(selected.toList()) },
-                    enabled = !state.makingGif && !state.makingVideo && !state.scanning,
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        if (state.makingGif) "GIF 만드는 중…" else "움직이는 GIF 만들기 (${selected.size}장)"
-                    )
-                }
-                OutlinedButton(
-                    onClick = { vm.makeMp4(selected.toList()) },
-                    enabled = !state.makingVideo && !state.makingGif && !state.scanning,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        if (state.makingVideo) "동영상 만드는 중…" else "동영상 MP4 만들기 (${selected.size}장)"
-                    )
-                }
-                Button(
-                    onClick = { confirmDelete = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("선택 ${selected.size}장 삭제")
+                    OutlinedButton(
+                        onClick = { vm.makeGif(selected.toList()) },
+                        enabled = !state.makingGif && !state.makingVideo && !state.scanning,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (state.makingGif) "GIF 만드는 중…" else "GIF 만들기", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { vm.makeMp4(selected.toList()) },
+                        enabled = !state.makingVideo && !state.makingGif && !state.scanning,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (state.makingVideo) "MP4 만드는 중…" else "MP4 만들기", maxLines = 1)
+                    }
+                    Button(
+                        onClick = { confirmDelete = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("삭제(${selected.size})", maxLines = 1)
+                    }
                 }
             }
 
@@ -397,7 +432,12 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     item {
                         Text(
                             "전체 사진 ${visiblePhotos.size}장",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            "사진을 눌러 선택 · ⓘ 버튼으로 크게 보기",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
                     }
@@ -425,9 +465,22 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                         )
                                         if (checked) {
                                             Surface(
-                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
                                                 modifier = Modifier.fillMaxSize()
                                             ) {}
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier
+                                                    .align(Alignment.TopStart)
+                                                    .padding(6.dp)
+                                            ) {
+                                                Text(
+                                                    "✓",
+                                                    color = MaterialTheme.colorScheme.onPrimary,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
                                         }
                                         IconButton(
                                             onClick = { preview = photo },
@@ -738,9 +791,22 @@ private fun GroupCard(
                             )
                             if (checked) {
                                 Surface(
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
                                     modifier = Modifier.fillMaxSize()
                                 ) {}
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(4.dp)
+                                ) {
+                                    Text(
+                                        "✓",
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
                             }
                             if (best != null && photo.id == best.id) {
                                 Surface(
