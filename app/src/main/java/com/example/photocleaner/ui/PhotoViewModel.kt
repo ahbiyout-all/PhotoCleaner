@@ -1,6 +1,7 @@
 package com.example.photocleaner.ui
 
 import android.content.IntentSender
+import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,8 @@ import com.example.photocleaner.data.Photo
 import com.example.photocleaner.data.PhotoRepository
 import com.example.photocleaner.data.TrashEntry
 import com.example.photocleaner.data.TrashRepository
+import com.example.photocleaner.data.WorkspaceEntry
+import com.example.photocleaner.data.WorkspaceRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -59,7 +62,8 @@ class PhotoViewModel(
     private val repository: PhotoRepository,
     private val gifCreator: GifCreator,
     private val mp4Creator: Mp4Creator,
-    private val trashRepository: TrashRepository
+    private val trashRepository: TrashRepository,
+    private val workspaceRepository: WorkspaceRepository
 ) : ViewModel() {
 
     data class UiState(
@@ -92,6 +96,12 @@ class PhotoViewModel(
         val movingToTrash: Boolean = false,
         val trashProgress: Int = 0,
         val trashTotal: Int = 0,
+        val workspaceEntries: List<WorkspaceEntry> = emptyList(),
+        val copyingToWorkspace: Boolean = false,
+        val workspaceProgress: Int = 0,
+        val workspaceTotal: Int = 0,
+        val workspaceReady: Int = 0,
+        val workspaceMessage: String? = null,
         val message: String? = null
     )
 
@@ -114,6 +124,12 @@ class PhotoViewModel(
             runCatching { trashRepository.initialize() }
             trashRepository.entries.collect { entries ->
                 _uiState.value = _uiState.value.copy(trashEntries = entries)
+            }
+        }
+        viewModelScope.launch {
+            runCatching { workspaceRepository.initialize() }
+            workspaceRepository.entries.collect { entries ->
+                _uiState.value = _uiState.value.copy(workspaceEntries = entries)
             }
         }
     }
@@ -435,6 +451,140 @@ class PhotoViewModel(
         viewModelScope.launch {
             runCatching { trashRepository.initialize() }
         }
+    }
+
+    fun refreshWorkspace() {
+        viewModelScope.launch {
+            runCatching { workspaceRepository.initialize() }
+        }
+    }
+
+    /** 선택한 사진들을 임시 작업공간으로 복사합니다. */
+    fun copySelectionToWorkspace(photos: List<Photo>) {
+        if (photos.isEmpty() || _uiState.value.copyingToWorkspace) return
+        if (_uiState.value.makingGif || _uiState.value.makingVideo) return
+        _uiState.value = _uiState.value.copy(
+            copyingToWorkspace = true,
+            workspaceProgress = 0,
+            workspaceTotal = photos.size,
+            workspaceMessage = null,
+            message = null
+        )
+        viewModelScope.launch {
+            try {
+                val entries = workspaceRepository.importPhotos(photos) { done, total ->
+                    _uiState.value = _uiState.value.copy(
+                        workspaceProgress = done,
+                        workspaceTotal = total
+                    )
+                }
+                _uiState.value = _uiState.value.copy(
+                    copyingToWorkspace = false,
+                    workspaceReady = _uiState.value.workspaceReady + 1,
+                    workspaceMessage = "작업공간 준비 완료 · ${entries.size}장 · 다음 작업을 선택하세요.",
+                    message = "작업공간에 ${entries.size}장을 복사했습니다."
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    copyingToWorkspace = false,
+                    workspaceMessage = "작업공간 복사 실패: ${e.message}",
+                    message = "작업공간 복사에 실패했습니다: ${e.message}"
+                )
+            }
+        }
+    }
+
+    /** 현재 앨범(폴더) 전체를 작업공간으로 복사합니다. */
+    fun copyAlbumToWorkspace() {
+        if (_uiState.value.copyingToWorkspace) return
+        if (_uiState.value.makingGif || _uiState.value.makingVideo) return
+        val bucket = _uiState.value.bucket
+        if (bucket == null) {
+            _uiState.value = _uiState.value.copy(
+                workspaceMessage = "먼저 앨범(폴더)을 선택하세요."
+            )
+            return
+        }
+        val all = _uiState.value.allPhotos
+        if (all.isEmpty()) {
+            _uiState.value = _uiState.value.copy(
+                workspaceMessage = "먼저 사진을 스캔하세요."
+            )
+            return
+        }
+        val photos = all.filter { it.bucket == bucket }
+        if (photos.isEmpty()) {
+            _uiState.value = _uiState.value.copy(
+                workspaceMessage = "선택한 앨범에 복사할 사진이 없습니다."
+            )
+            return
+        }
+        copySelectionToWorkspace(photos)
+    }
+
+    /** SAF 폴더 선택 결과를 작업공간으로 복사합니다. */
+    fun importFolderToWorkspace(treeUri: Uri) {
+        if (_uiState.value.copyingToWorkspace) return
+        if (_uiState.value.makingGif || _uiState.value.makingVideo) return
+        _uiState.value = _uiState.value.copy(
+            copyingToWorkspace = true,
+            workspaceProgress = 0,
+            workspaceTotal = 0,
+            workspaceMessage = null,
+            message = null
+        )
+        viewModelScope.launch {
+            try {
+                val entries = workspaceRepository.importTree(treeUri) { done, total ->
+                    _uiState.value = _uiState.value.copy(
+                        workspaceProgress = done,
+                        workspaceTotal = total
+                    )
+                }
+                _uiState.value = _uiState.value.copy(
+                    copyingToWorkspace = false,
+                    workspaceReady = _uiState.value.workspaceReady + 1,
+                    workspaceMessage = "폴더 복사 완료 · ${entries.size}장 · 다음 작업을 선택하세요.",
+                    message = "선택한 폴더의 ${entries.size}장을 작업공간에 복사했습니다."
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    copyingToWorkspace = false,
+                    workspaceMessage = "폴더 복사 실패: ${e.message}",
+                    message = "폴더 복사에 실패했습니다: ${e.message}"
+                )
+            }
+        }
+    }
+
+    fun removeWorkspaceEntry(entry: WorkspaceEntry) {
+        if (_uiState.value.copyingToWorkspace) return
+        if (_uiState.value.makingGif || _uiState.value.makingVideo) return
+        viewModelScope.launch {
+            workspaceRepository.remove(entry)
+            _uiState.value = _uiState.value.copy(
+                workspaceMessage = "작업공간에서 제거했습니다: ${entry.fileName}"
+            )
+        }
+    }
+
+    fun clearWorkspace() {
+        if (_uiState.value.copyingToWorkspace) return
+        if (_uiState.value.makingGif || _uiState.value.makingVideo) return
+        viewModelScope.launch {
+            workspaceRepository.clear()
+            _uiState.value = _uiState.value.copy(workspaceMessage = "작업공간을 비웠습니다.")
+        }
+    }
+
+    fun makeWorkspaceGif() {
+        if (_uiState.value.copyingToWorkspace) return
+        makeGif(_uiState.value.workspaceEntries.map { it.toPhoto() })
+    }
+
+    fun makeWorkspaceMp4() {
+        if (_uiState.value.copyingToWorkspace) return
+        makeMp4(_uiState.value.workspaceEntries.map { it.toPhoto() })
     }
 
     private fun sortItems(items: List<Photo>, sort: SortMode, blurOnly: Boolean = false): List<Photo> {

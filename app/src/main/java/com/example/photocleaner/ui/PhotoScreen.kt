@@ -2,6 +2,7 @@ package com.example.photocleaner.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -107,6 +108,20 @@ fun PhotoScreen(vm: PhotoViewModel) {
         vm.onDeleteResult(result.resultCode == Activity.RESULT_OK)
     }
 
+    val folderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            vm.importFolderToWorkspace(uri)
+        }
+    }
+
     LaunchedEffect(Unit) {
         vm.deleteRequest.collect { sender ->
             deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
@@ -118,6 +133,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var confirmDelete by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var showTrash by remember { mutableStateOf(false) }
+    var showWorkspace by remember { mutableStateOf(false) }
     var bucketExpanded by remember { mutableStateOf(false) }
     var sequenceChoices by remember { mutableStateOf<List<List<Photo>>>(emptyList()) }
     var showSequences by remember { mutableStateOf(false) }
@@ -146,6 +162,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
         if (state.videoReady > 0) {
             selected = emptySet()
             sequenceInfo = null
+        }
+    }
+    LaunchedEffect(state.workspaceReady) {
+        if (state.workspaceReady > 0) {
+            showWorkspace = true
         }
     }
 
@@ -179,7 +200,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             sequenceInfo = null
                             permissionLauncher.launch(permissions)
                         },
-                        enabled = !state.scanning && !state.movingToTrash,
+                        enabled = !state.scanning && !state.movingToTrash && !state.copyingToWorkspace,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(if (state.scanning) "분석 중..." else "스캔 시작", maxLines = 1)
@@ -195,7 +216,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                 showSequences = true
                             }
                         },
-                        enabled = !state.scanning && !state.movingToTrash && visiblePhotos.isNotEmpty(),
+                        enabled = !state.scanning && !state.movingToTrash && !state.copyingToWorkspace && visiblePhotos.isNotEmpty(),
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("연속 사진 찾기", maxLines = 1)
@@ -212,23 +233,37 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 }
             } else {
                 // 접힌 상태: 최소 정보만 표시
-                Row(
+                LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = if (state.showAllPhotos) "전체 ${visiblePhotos.size}장" else "그룹 ${visibleGroups.size}개",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 4.dp)
-                    )
-                    Spacer(Modifier.weight(1f))
-                    if (state.scanning) {
-                        Text("분석 중 ${state.progress}/${state.total}", style = MaterialTheme.typography.bodySmall)
+                    item {
+                        Text(
+                            text = if (state.showAllPhotos) "전체 ${visiblePhotos.size}장" else "그룹 ${visibleGroups.size}개",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(start = 4.dp)
+                        )
                     }
-                    TextButton(onClick = { vm.refreshTrash(); showTrash = true }) {
-                        Text("휴지통 ${state.trashEntries.size}", style = MaterialTheme.typography.bodySmall)
+                    if (state.scanning) {
+                        item {
+                            Text(
+                                "분석 중 ${state.progress}/${state.total}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    item {
+                        TextButton(onClick = { vm.refreshTrash(); showTrash = true }) {
+                            Text("휴지통 ${state.trashEntries.size}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    item {
+                        TextButton(onClick = { vm.refreshWorkspace(); showWorkspace = true }) {
+                            Text("작업공간 ${state.workspaceEntries.size}", style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -344,40 +379,50 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     }
                 }
 
-                Row(
+                LazyRow(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(onClick = {
-                        val modes = SortMode.values()
-                        vm.setSort(modes[(modes.indexOf(state.sort) + 1) % modes.size])
-                    }) {
-                        Text("정렬: ${state.sort.label}")
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Box {
-                        Button(onClick = { bucketExpanded = true }) {
-                            Text(if (state.bucket == null) "앨범: 전체" else "앨범: ${state.bucket}")
+                    item {
+                        Button(onClick = {
+                            val modes = SortMode.values()
+                            vm.setSort(modes[(modes.indexOf(state.sort) + 1) % modes.size])
+                        }) {
+                            Text("정렬: ${state.sort.label}")
                         }
-                        DropdownMenu(
-                            expanded = bucketExpanded,
-                            onDismissRequest = { bucketExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("전체") },
-                                onClick = { vm.setBucket(null); bucketExpanded = false }
-                            )
-                            state.buckets.forEach { bucket ->
+                    }
+                    item {
+                        Box {
+                            Button(onClick = { bucketExpanded = true }) {
+                                Text(if (state.bucket == null) "앨범: 전체" else "앨범: ${state.bucket}")
+                            }
+                            DropdownMenu(
+                                expanded = bucketExpanded,
+                                onDismissRequest = { bucketExpanded = false }
+                            ) {
                                 DropdownMenuItem(
-                                    text = { Text(bucket) },
-                                    onClick = { vm.setBucket(bucket); bucketExpanded = false }
+                                    text = { Text("전체") },
+                                    onClick = { vm.setBucket(null); bucketExpanded = false }
                                 )
+                                state.buckets.forEach { bucket ->
+                                    DropdownMenuItem(
+                                        text = { Text(bucket) },
+                                        onClick = { vm.setBucket(bucket); bucketExpanded = false }
+                                    )
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { vm.refreshTrash(); showTrash = true }) {
-                        Text("휴지통 ${state.trashEntries.size}")
+                    item {
+                        TextButton(onClick = { vm.refreshTrash(); showTrash = true }) {
+                            Text("휴지통 ${state.trashEntries.size}")
+                        }
+                    }
+                    item {
+                        TextButton(onClick = { vm.refreshWorkspace(); showWorkspace = true }) {
+                            Text("작업공간 ${state.workspaceEntries.size}")
+                        }
                     }
                 }
             }
@@ -414,21 +459,21 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 ) {
                     OutlinedButton(
                         onClick = { vm.makeGif(selected.toList()) },
-                        enabled = !state.makingGif && !state.makingVideo && !state.scanning && !state.movingToTrash,
+                        enabled = !state.makingGif && !state.makingVideo && !state.scanning && !state.movingToTrash && !state.copyingToWorkspace,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(if (state.makingGif) "GIF 만드는 중…" else "GIF 만들기", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = { vm.makeMp4(selected.toList()) },
-                        enabled = !state.makingVideo && !state.makingGif && !state.scanning && !state.movingToTrash,
+                        enabled = !state.makingVideo && !state.makingGif && !state.scanning && !state.movingToTrash && !state.copyingToWorkspace,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(if (state.makingVideo) "MP4 만드는 중…" else "MP4 만들기", maxLines = 1)
                     }
                     Button(
                         onClick = { confirmDelete = true },
-                        enabled = !state.movingToTrash && !state.scanning,
+                        enabled = !state.movingToTrash && !state.scanning && !state.copyingToWorkspace,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error
                         ),
@@ -440,13 +485,15 @@ fun PhotoScreen(vm: PhotoViewModel) {
             }
 
 
-            if (state.makingGif || state.makingVideo || state.movingToTrash) {
+            if (state.makingGif || state.makingVideo || state.movingToTrash || state.copyingToWorkspace) {
                 val doneFrames = when {
+                    state.copyingToWorkspace -> state.workspaceProgress
                     state.movingToTrash -> state.trashProgress
                     state.makingVideo -> state.videoProgress
                     else -> state.gifProgress
                 }
                 val totalFrames = when {
+                    state.copyingToWorkspace -> state.workspaceTotal
                     state.movingToTrash -> state.trashTotal
                     state.makingVideo -> state.videoTotal
                     else -> state.gifTotal
@@ -464,6 +511,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 )
                 Text(
                     when {
+                        state.copyingToWorkspace -> "작업공간으로 복사 중… $doneFrames/$totalFrames"
                         state.movingToTrash -> "휴지통으로 이동 중… $doneFrames/$totalFrames"
                         state.makingVideo -> "동영상 만드는 중… $doneFrames/$totalFrames 프레임"
                         else -> "GIF 만드는 중… $doneFrames/$totalFrames 프레임"
@@ -772,6 +820,155 @@ fun PhotoScreen(vm: PhotoViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = { editingSequence = null }) { Text("취소") }
+            }
+        )
+    }
+
+    if (showWorkspace) {
+        AlertDialog(
+            onDismissRequest = { showWorkspace = false },
+            title = { Text("임시 작업공간") },
+            text = {
+                Column {
+                    Text(
+                        "원본을 건드리지 않고 복사본으로 다음 작업을 준비합니다.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = { vm.copySelectionToWorkspace(selected.toList()) },
+                            enabled = selected.isNotEmpty() && !state.copyingToWorkspace,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("선택 ${selected.size}장 복사", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { vm.copyAlbumToWorkspace() },
+                            enabled = state.bucket != null && !state.copyingToWorkspace,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("현재 앨범 전체", maxLines = 1)
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { folderPicker.launch(null) },
+                        enabled = !state.copyingToWorkspace,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("기기 폴더 선택해서 복사")
+                    }
+                    if (state.copyingToWorkspace) {
+                        val progress = if (state.workspaceTotal > 0) {
+                            state.workspaceProgress.toFloat() / state.workspaceTotal
+                        } else {
+                            0f
+                        }
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                        )
+                        Text(
+                            "복사 중… ${state.workspaceProgress}/${state.workspaceTotal}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    state.workspaceMessage?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "작업공간 ${state.workspaceEntries.size}장 · " +
+                            formatSize(state.workspaceEntries.sumOf { it.size }),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (state.workspaceEntries.isEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text("작업공간이 비어 있습니다.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
+                            items(state.workspaceEntries, key = { it.id }) { entry ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AsyncImage(
+                                        model = File(entry.filePath),
+                                        contentDescription = entry.fileName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            entry.fileName,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            formatSize(entry.size),
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { vm.removeWorkspaceEntry(entry) },
+                                        enabled = !state.copyingToWorkspace &&
+                                            !state.makingGif &&
+                                            !state.makingVideo
+                                    ) {
+                                        Text("제거")
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                onClick = { vm.makeWorkspaceGif() },
+                                enabled = !state.makingGif &&
+                                    !state.makingVideo &&
+                                    !state.copyingToWorkspace,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("GIF 만들기", maxLines = 1)
+                            }
+                            Button(
+                                onClick = { vm.makeWorkspaceMp4() },
+                                enabled = !state.makingVideo &&
+                                    !state.makingGif &&
+                                    !state.copyingToWorkspace,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("MP4 만들기", maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { vm.clearWorkspace() },
+                    enabled = state.workspaceEntries.isNotEmpty() &&
+                        !state.copyingToWorkspace &&
+                        !state.makingGif &&
+                        !state.makingVideo
+                ) {
+                    Text("작업공간 비우기", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWorkspace = false }) { Text("닫기") }
             }
         )
     }
