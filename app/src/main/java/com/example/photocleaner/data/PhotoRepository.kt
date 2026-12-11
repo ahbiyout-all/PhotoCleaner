@@ -32,6 +32,7 @@ class PhotoRepository(
     private val resolver: ContentResolver = context.contentResolver
 
     val deleteLog: Flow<List<DeleteRecord>> = store.deleteLog
+    val settings = store.settings
 
     /**
      * 제한 없이 전체 사진을 스캔합니다.
@@ -245,6 +246,10 @@ class PhotoRepository(
     suspend fun clearLog() = store.clearLog()
 
     suspend fun clearCache() = store.clearCache()
+
+    suspend fun setSimilarityThreshold(value: Int) = store.setSimilarityThreshold(value)
+
+    suspend fun setTrashRetentionDays(value: Int) = store.setTrashRetentionDays(value)
 
     companion object {
         private const val PAGE_SIZE = 1000

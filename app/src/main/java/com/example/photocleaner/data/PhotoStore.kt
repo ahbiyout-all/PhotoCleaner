@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,11 @@ data class DeleteRecord(
     val success: Boolean
 )
 
+data class AppSettings(
+    val similarityThreshold: Int = 5,
+    val trashRetentionDays: Int = 30
+)
+
 /** 해시 캐시와 삭제 기록을 DataStore에 보관합니다. */
 class PhotoStore(context: Context) {
     private val dataStore = context.applicationContext.photoDataStore
@@ -39,6 +45,13 @@ class PhotoStore(context: Context) {
         (prefs[LOG_KEY] ?: emptySet())
             .mapNotNull(::decodeLog)
             .sortedByDescending { it.time }
+    }
+
+    val settings: Flow<AppSettings> = dataStore.data.map { prefs ->
+        AppSettings(
+            similarityThreshold = (prefs[SIMILARITY_KEY] ?: 5).coerceIn(1, 20),
+            trashRetentionDays = (prefs[RETENTION_KEY] ?: 30).let { if (it in listOf(7, 30, 60)) it else 30 }
+        )
     }
 
     suspend fun readCache(): Map<Long, CacheEntry> {
@@ -72,9 +85,20 @@ class PhotoStore(context: Context) {
         dataStore.edit { prefs -> prefs.remove(CACHE_KEY) }
     }
 
+    suspend fun setSimilarityThreshold(value: Int) {
+        dataStore.edit { prefs -> prefs[SIMILARITY_KEY] = value.coerceIn(1, 20) }
+    }
+
+    suspend fun setTrashRetentionDays(value: Int) {
+        val safe = if (value in listOf(7, 30, 60)) value else 30
+        dataStore.edit { prefs -> prefs[RETENTION_KEY] = safe }
+    }
+
     companion object {
         private val CACHE_KEY = stringSetPreferencesKey("hash_cache")
         private val LOG_KEY = stringSetPreferencesKey("delete_log")
+        private val SIMILARITY_KEY = intPreferencesKey("similarity_threshold")
+        private val RETENTION_KEY = intPreferencesKey("trash_retention_days")
         private const val MAX_CACHE = 200_000
         private const val MAX_LOG = 100
     }

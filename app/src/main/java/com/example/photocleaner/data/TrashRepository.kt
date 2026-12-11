@@ -94,6 +94,7 @@ class TrashRepository(context: Context) {
     /** 선택한 사진을 휴지통 폴더에 복사하고, 아직 확정되지 않은 항목으로 기록합니다. */
     suspend fun prepareTrash(
         photos: List<Photo>,
+        retentionDays: Int = 30,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): List<TrashEntry> = withContext(Dispatchers.IO) {
         val created = mutableListOf<TrashEntry>()
@@ -119,7 +120,7 @@ class TrashRepository(context: Context) {
                     bucket = photo.bucket,
                     originalPath = queryRelativePath(photo.uri),
                     deletedAt = now,
-                    expiresAt = now + RETENTION_MS,
+                    expiresAt = now + retentionDays.coerceIn(1, 365) * 24L * 60L * 60L * 1000L,
                     confirmed = false
                 )
                 onProgress(index + 1, photos.size)

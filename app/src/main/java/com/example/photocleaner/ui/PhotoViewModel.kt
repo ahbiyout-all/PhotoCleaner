@@ -16,6 +16,8 @@ import com.example.photocleaner.data.TrashEntry
 import com.example.photocleaner.data.TrashRepository
 import com.example.photocleaner.data.WorkspaceEntry
 import com.example.photocleaner.data.WorkspaceRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -103,6 +105,9 @@ class PhotoViewModel(
         val workspaceReady: Int = 0,
         val workspaceMessage: String? = null,
         val resetSignal: Int = 0,
+        val similarityThreshold: Int = 5,
+        val trashRetentionDays: Int = 30,
+        val lastTrashBatchCount: Int = 0,
         val message: String? = null
     )
 
@@ -114,6 +119,8 @@ class PhotoViewModel(
 
     private var pendingDelete: List<Photo> = emptyList()
     private var pendingTrashEntries: List<TrashEntry> = emptyList()
+    private var lastCommittedTrashEntries: List<TrashEntry> = emptyList()
+    private var scanJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -133,14 +140,27 @@ class PhotoViewModel(
                 _uiState.value = _uiState.value.copy(workspaceEntries = entries)
             }
         }
+        viewModelScope.launch {
+            repository.settings.collect { settings ->
+                val current = _uiState.value
+                val changed = settings.similarityThreshold != current.similarityThreshold ||
+                    settings.trashRetentionDays != current.trashRetentionDays
+                _uiState.value = _uiState.value.copy(
+                    similarityThreshold = settings.similarityThreshold,
+                    trashRetentionDays = settings.trashRetentionDays
+                )
+                if (changed && current.allPhotos.isNotEmpty() && !current.scanning) {
+                    regroupAll()
+                }
+            }
+        }
     }
 
     fun scan() {
         if (_uiState.value.scanning) return
-        _uiState.value = _uiState.value.copy(scanning = true, message = null)
-        viewModelScope.launch {
+        _uiState.value = _uiState.value.copy(scanning = true, message = null, scanStage = "준비 중…")
+        scanJob = viewModelScope.launch {
             try {
-                // 권한이 막 부여된 경우에도 휴지통 목록을 다시 정리합니다.
                 trashRepository.initialize()
                 val startedAt = System.currentTimeMillis()
                 val result = repository.load(
@@ -152,11 +172,13 @@ class PhotoViewModel(
                     }
                 )
                 val photos = result.photos
+                val threshold = _uiState.value.similarityThreshold
                 val groups = Grouping.group(
                     items = photos,
                     id = { it.id },
                     sha256 = { it.sha256 },
-                    dHash = { it.dHash }
+                    dHash = { it.dHash },
+                    similarityThreshold = threshold
                 )
                 val reclaimable = Grouping.reclaimableBytes(groups) { it.size }
                 _uiState.value = _uiState.value.copy(
@@ -173,59 +195,88 @@ class PhotoViewModel(
                         "총 ${photos.size}장 분석 · ${groups.size}개 그룹 발견 · " +
                             "%.1f초".format((System.currentTimeMillis() - startedAt) / 1000.0) +
                             " · 캐시 ${result.cacheHits}장 재사용" +
+                            " · 유사도 ${threshold}" +
                             " · 아낄 용량 ${formatBytes(reclaimable)}"
                     }
+                )
+            } catch (e: CancellationException) {
+                _uiState.value = _uiState.value.copy(
+                    scanning = false,
+                    scanStage = "",
+                    message = "스캔을 취소했습니다."
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     scanning = false,
-                    message = "오류가 발생했습니다: ${e.message}"
+                    scanStage = "",
+                    message = "스캔 중 오류가 발생했습니다: ${e.message}"
                 )
+            } finally {
+                scanJob = null
             }
         }
     }
 
-    suspend fun exifFor(photo: Photo): ExifInfo = repository.exifFor(photo.uri)
-
-    fun setQuery(value: String) {
-        _uiState.value = _uiState.value.copy(query = value)
-    }
-
-    fun setSort(mode: SortMode) {
-        _uiState.value = _uiState.value.copy(sort = mode)
-    }
-
-    fun setExcludeScreenshots(value: Boolean) {
-        _uiState.value = _uiState.value.copy(excludeScreenshots = value)
-    }
-
-    fun setShowAllPhotos(value: Boolean) {
-        _uiState.value = _uiState.value.copy(showAllPhotos = value)
-    }
-
-    fun setBlurMode(value: BlurMode) {
-        _uiState.value = _uiState.value.copy(blurMode = value)
-    }
-
-    fun setSizeFilter(value: SizeFilter) {
-        _uiState.value = _uiState.value.copy(sizeFilter = value)
-    }
-
-    fun setDateFilter(filter: DateFilter) {
-        _uiState.value = _uiState.value.copy(dateFilter = filter)
-    }
-
-    fun setGroupFilter(filter: GroupFilter) {
-        _uiState.value = _uiState.value.copy(groupFilter = filter)
+    fun cancelScan() {
+        scanJob?.cancel()
     }
 
     fun setBucket(bucket: String?) {
         _uiState.value = _uiState.value.copy(bucket = bucket)
     }
 
-    fun clearLog() {
-        viewModelScope.launch { repository.clearLog() }
+    fun setSimilarityThreshold(value: Int) {
+        viewModelScope.launch { repository.setSimilarityThreshold(value.coerceIn(1, 20)) }
     }
+
+    fun setTrashRetentionDays(value: Int) {
+        viewModelScope.launch { repository.setTrashRetentionDays(value) }
+    }
+
+    private fun regroupAll() {
+        val photos = _uiState.value.allPhotos
+        if (photos.isEmpty()) return
+        val groups = Grouping.group(
+            items = photos,
+            id = { it.id },
+            sha256 = { it.sha256 },
+            dHash = { it.dHash },
+            similarityThreshold = _uiState.value.similarityThreshold
+        )
+        _uiState.value = _uiState.value.copy(groups = groups)
+    }
+
+    fun recommendedToDeleteForVisibleGroups(): List<Photo> {
+        val groups = visibleGroups()
+        return groups.flatMap { group ->
+            val best = group.items.maxByOrNull { it.size.toDouble() * it.width * it.height } ?: return@flatMap emptyList()
+            group.items.filter { it.id != best.id }
+        }.distinctBy { it.id }
+    }
+
+    fun undoLastTrashMove() {
+        val entries = lastCommittedTrashEntries.filter { entry ->
+            _uiState.value.trashEntries.any { it.id == entry.id }
+        }
+        if (entries.isEmpty()) {
+            _uiState.value = _uiState.value.copy(message = "되돌릴 최근 휴지통 이동이 없습니다.")
+            return
+        }
+        viewModelScope.launch {
+            var restored = 0
+            entries.forEach { entry ->
+                val current = _uiState.value.trashEntries.find { it.id == entry.id } ?: return@forEach
+                if (trashRepository.restore(current)) restored++
+            }
+            lastCommittedTrashEntries = emptyList()
+            _uiState.value = _uiState.value.copy(
+                lastTrashBatchCount = 0,
+                message = if (restored > 0) "최근 휴지통 이동 ${restored}장을 복원했습니다." else "복원할 항목이 없습니다."
+            )
+            if (restored > 0) scan()
+        }
+    }
+
 
     fun visibleGroups(state: UiState = _uiState.value): List<Grouping.PhotoGroup<Photo>> {
         val query = state.query.trim()
@@ -349,7 +400,10 @@ class PhotoViewModel(
             var entries: List<TrashEntry> = emptyList()
             try {
                 // 원본을 지우기 전에 휴지통에 복사해 둡니다.
-                entries = trashRepository.prepareTrash(photos) { done, total ->
+                entries = trashRepository.prepareTrash(
+                    photos = photos,
+                    retentionDays = _uiState.value.trashRetentionDays
+                ) { done, total ->
                     _uiState.value = _uiState.value.copy(trashProgress = done, trashTotal = total)
                 }
                 pendingDelete = photos
@@ -375,8 +429,13 @@ class PhotoViewModel(
                         }
                         trashRepository.commitTrash(succeeded)
                         trashRepository.discardTrash(failed)
+                        lastCommittedTrashEntries = succeeded
                         pendingDelete = emptyList()
                         pendingTrashEntries = emptyList()
+                        _uiState.value = _uiState.value.copy(
+                            lastTrashBatchCount = succeeded.size,
+                            message = "휴지통으로 이동했습니다 · ${succeeded.size}장 · ${_uiState.value.trashRetentionDays}일 후 자동 삭제"
+                        )
                         scan()
                     }
                     else -> {
@@ -412,8 +471,10 @@ class PhotoViewModel(
             if (success) {
                 trashRepository.commitTrash(entries)
                 repository.recordDeleteResult(photos, true)
+                lastCommittedTrashEntries = entries
                 _uiState.value = _uiState.value.copy(
-                    message = "휴지통으로 이동했습니다 · ${photos.size}장 · 30일 후 자동 삭제"
+                    lastTrashBatchCount = entries.size,
+                    message = "휴지통으로 이동했습니다 · ${photos.size}장 · ${_uiState.value.trashRetentionDays}일 후 자동 삭제"
                 )
             } else {
                 trashRepository.discardTrash(entries)
@@ -615,7 +676,7 @@ class PhotoViewModel(
         }
     }
 
-    fun clearDeleteLog() {
+    fun clearLog() {
         viewModelScope.launch {
             repository.clearLog()
             _uiState.value = _uiState.value.copy(message = "삭제 기록을 초기화했습니다.")

@@ -211,13 +211,17 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 ) {
                     Button(
                         onClick = {
-                            sequenceInfo = null
-                            permissionLauncher.launch(permissions)
+                            if (state.scanning) {
+                                vm.cancelScan()
+                            } else {
+                                sequenceInfo = null
+                                permissionLauncher.launch(permissions)
+                            }
                         },
-                        enabled = !state.scanning && !state.movingToTrash && !state.copyingToWorkspace,
+                        enabled = !state.movingToTrash && !state.copyingToWorkspace,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (state.scanning) "분석 중..." else "스캔 시작", maxLines = 1)
+                        Text(if (state.scanning) "스캔 취소" else "스캔 시작", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = {
@@ -452,24 +456,47 @@ fun PhotoScreen(vm: PhotoViewModel) {
             }
 
             if (visibleGroups.isNotEmpty() || visiblePhotos.isNotEmpty()) {
-                Row(
+                LazyRow(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        "선택 ${selected.size}장",
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(start = 4.dp, end = 8.dp)
-                    )
-                    TextButton(onClick = {
-                        selected = if (state.showAllPhotos) {
-                            visiblePhotos.toSet()
-                        } else {
-                            visibleGroups.flatMap { it.items }.toSet()
+                    item {
+                        Text(
+                            "선택 ${selected.size}장",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(start = 4.dp, end = 4.dp)
+                        )
+                    }
+                    item {
+                        TextButton(onClick = {
+                            selected = if (state.showAllPhotos) visiblePhotos.toSet()
+                            else visibleGroups.flatMap { it.items }.toSet()
+                        }) { Text("전체 선택") }
+                    }
+                    if (!state.showAllPhotos && visibleGroups.isNotEmpty()) {
+                        item {
+                            TextButton(onClick = { selected = selected + vm.recommendedToDeleteForVisibleGroups() }) {
+                                Text("추천 선택")
+                            }
                         }
-                    }) { Text("전체 선택") }
+                    }
                     if (selected.isNotEmpty()) {
-                        TextButton(onClick = { selected = emptySet() }) { Text("선택 해제") }
+                        item { TextButton(onClick = { selected = emptySet(); showSelectedOnly = false }) { Text("선택 해제") } }
+                        item {
+                            FilterChip(
+                                selected = showSelectedOnly,
+                                onClick = { showSelectedOnly = !showSelectedOnly },
+                                label = { Text("선택만 보기") }
+                            )
+                        }
+                    }
+                    if (state.lastTrashBatchCount > 0) {
+                        item {
+                            TextButton(onClick = { vm.undoLastTrashMove() }) {
+                                Text("되돌리기(${state.lastTrashBatchCount})")
+                            }
+                        }
                     }
                 }
             }
@@ -655,13 +682,14 @@ fun PhotoScreen(vm: PhotoViewModel) {
     }
 
     if (confirmDelete) {
+        val deleteSize = selected.sumOf { it.size }
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("휴지통으로 이동") },
             text = {
                 Text(
-                    "선택한 ${selected.size}장을 휴지통으로 옮길까요?\n" +
-                        "30일 동안 보관된 뒤 자동으로 완전 삭제됩니다. 그동안 복원할 수 있습니다."
+                    "선택한 ${selected.size}장 (${formatSize(deleteSize)})을 휴지통으로 옮길까요?\n" +
+                        "${state.trashRetentionDays}일 동안 보관된 뒤 자동으로 완전 삭제됩니다. 그동안 복원할 수 있습니다."
                 )
             },
             confirmButton = {
@@ -851,40 +879,36 @@ fun PhotoScreen(vm: PhotoViewModel) {
     if (showReset) {
         AlertDialog(
             onDismissRequest = { showReset = false },
-            title = { Text("초기화 옵션") },
+            title = { Text("설정 / 초기화") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("유사도 임계값: ${state.similarityThreshold} (낮을수록 엄격)", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(3, 5, 8, 12).forEach { v ->
+                            OutlinedButton(onClick = { vm.setSimilarityThreshold(v) }, enabled = !state.scanning) {
+                                Text("$v", maxLines = 1)
+                            }
+                        }
+                    }
+                    Text("휴지통 보관 기간: ${state.trashRetentionDays}일", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(7, 30, 60).forEach { d ->
+                            OutlinedButton(onClick = { vm.setTrashRetentionDays(d) }) {
+                                Text("${d}일", maxLines = 1)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        "필요한 항목만 초기화하세요. 휴지통/작업공간 원본 삭제는 포함되지 않습니다.",
+                        "필요한 항목만 초기화하세요. 원본 갤러리 사진은 직접 삭제하지 않습니다.",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    OutlinedButton(
-                        onClick = { vm.resetFilters(); showReset = false },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("필터/선택 초기화") }
-                    OutlinedButton(
-                        onClick = { vm.clearScanResults(); showReset = false },
-                        enabled = !state.scanning,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("스캔 결과 지우기") }
-                    OutlinedButton(
-                        onClick = { vm.clearCache(); showReset = false },
-                        enabled = !state.scanning,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("스캔 캐시 초기화") }
-                    OutlinedButton(
-                        onClick = { vm.clearDeleteLog(); showReset = false },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("삭제 기록 초기화") }
-                    OutlinedButton(
-                        onClick = { vm.clearWorkspace(); showReset = false },
-                        enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("작업공간 비우기") }
-                    OutlinedButton(
-                        onClick = { vm.emptyTrash(); showReset = false },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("휴지통 비우기") }
+                    OutlinedButton(onClick = { vm.resetFilters(); showReset = false }, modifier = Modifier.fillMaxWidth()) { Text("필터/선택 초기화") }
+                    OutlinedButton(onClick = { vm.clearScanResults(); showReset = false }, enabled = !state.scanning, modifier = Modifier.fillMaxWidth()) { Text("스캔 결과 지우기") }
+                    OutlinedButton(onClick = { vm.clearCache(); showReset = false }, enabled = !state.scanning, modifier = Modifier.fillMaxWidth()) { Text("스캔 캐시 초기화") }
+                    OutlinedButton(onClick = { vm.clearLog(); showReset = false }, modifier = Modifier.fillMaxWidth()) { Text("삭제 기록 초기화") }
+                    OutlinedButton(onClick = { vm.clearWorkspace(); showReset = false }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo, modifier = Modifier.fillMaxWidth()) { Text("작업공간 비우기") }
+                    OutlinedButton(onClick = { vm.emptyTrash(); showReset = false }, modifier = Modifier.fillMaxWidth()) { Text("휴지통 비우기") }
                 }
             },
             confirmButton = {},
@@ -1050,7 +1074,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
             text = {
                 Column {
                     Text(
-                        "최대 30일 보관 후 자동 삭제 · ${state.trashEntries.size}장 · " +
+                        "최대 ${state.trashRetentionDays}일 보관 후 자동 삭제 · ${state.trashEntries.size}장 · " +
                             formatSize(state.trashEntries.sumOf { it.size }),
                         style = MaterialTheme.typography.bodySmall
                     )
