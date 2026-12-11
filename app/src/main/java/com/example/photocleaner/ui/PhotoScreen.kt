@@ -1346,16 +1346,22 @@ private fun GroupCard(
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
+            val hasVideo = group.items.any { it.mediaKind == MediaKind.VIDEO }
+            val label = when {
+                hasVideo && group.isExact -> "동영상 중복"
+                hasVideo -> "동영상 유사"
+                group.isExact -> "완전 중복"
+                else -> "유사"
+            }
+            val durationText = if (hasVideo) {
+                val maxDur = group.items.maxOfOrNull { it.durationMs } ?: 0L
+                if (maxDur > 0) " · 최대 ${formatDuration(maxDur)}" else ""
+            } else ""
             Text(
-                text = "${if (group.isExact) "완전 중복" else "유사"} · " +
-                    "${group.items.size}장 · ${formatSize(group.items.sumOf { it.size })}",
+                text = "$label · ${group.items.size}개 · ${formatSize(group.items.sumOf { it.size })}$durationText",
                 style = MaterialTheme.typography.titleMedium
             )
-            val best = group.items.maxWithOrNull(
-                compareBy<Photo> { it.size }
-                    .thenBy { it.width.toLong() * it.height }
-                    .thenByDescending { it.dateTaken }
-            )
+            val best = group.items.maxWithOrNull(compareBy<Photo> { photoScoreForUi(it) }.thenByDescending { it.dateTaken })
             var expanded by remember(group.key) { mutableStateOf(false) }
             val visibleItems = if (expanded) group.items else group.items.take(30)
             if (best != null && group.items.size > 1) {
@@ -1379,6 +1385,19 @@ private fun GroupCard(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
+                            if (photo.mediaKind == MediaKind.VIDEO) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                                ) {
+                                    Text(
+                                        formatDuration(photo.durationMs).ifEmpty { "동영상" },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
                             if (checked) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
@@ -1524,6 +1543,15 @@ private fun formatDuration(ms: Long): String {
     val m = totalSec / 60
     val s = totalSec % 60
     return "%d:%02d".format(m, s)
+}
+
+private fun photoScoreForUi(photo: Photo): Double {
+    val resolution = (photo.width.toLong() * photo.height.toLong()).coerceAtLeast(1L).toDouble()
+    return if (photo.mediaKind == MediaKind.VIDEO) {
+        photo.durationMs.toDouble() * 1000.0 + photo.size.toDouble() + resolution
+    } else {
+        photo.size.toDouble() + resolution * 0.001
+    }
 }
 
 private fun formatSize(bytes: Long): String = when {
