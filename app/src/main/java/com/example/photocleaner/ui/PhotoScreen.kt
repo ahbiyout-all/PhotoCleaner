@@ -322,6 +322,18 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 )
             }
 
+            if (state.mediaFilter == PhotoViewModel.MediaFilter.VIDEOS) {
+                val videoCount = visiblePhotos.count { it.mediaKind == MediaKind.VIDEO }
+                val videoSize = visiblePhotos.filter { it.mediaKind == MediaKind.VIDEO }.sumOf { it.size }
+                val dupGroups = visibleGroups.count { g -> g.items.any { it.mediaKind == MediaKind.VIDEO } }
+                Text(
+                    text = "동영상 정리 모드 · ${videoCount}개 · ${formatSize(videoSize)} · 중복 그룹 ${dupGroups}개",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                )
+            }
+
             if (controlsExpanded) {
                 OutlinedTextField(
                     value = state.query,
@@ -504,6 +516,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         item {
                             TextButton(onClick = { showSelectedOnly = false; vm.showVideoDuplicatesOnly() }) {
                                 Text("동영상 중복 보기")
+                            }
+                        }
+                        item {
+                            TextButton(onClick = { showSelectedOnly = false; vm.enterVideoCleanupMode() }) {
+                                Text("동영상 정리 모드")
                             }
                         }
                     }

@@ -283,6 +283,16 @@ class PhotoViewModel(
         )
     }
 
+    fun enterVideoCleanupMode() {
+        _uiState.value = _uiState.value.copy(
+            mediaFilter = MediaFilter.VIDEOS,
+            showAllPhotos = false,
+            groupFilter = GroupFilter.ALL,
+            sort = SortMode.DURATION_DESC,
+            blurMode = BlurMode.ALL
+        )
+    }
+
     fun setIncludeVideos(value: Boolean) {
         viewModelScope.launch { repository.setIncludeVideos(value) }
     }
