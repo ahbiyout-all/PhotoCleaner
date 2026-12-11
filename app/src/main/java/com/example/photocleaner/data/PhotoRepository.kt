@@ -244,6 +244,8 @@ class PhotoRepository(
 
     suspend fun clearLog() = store.clearLog()
 
+    suspend fun clearCache() = store.clearCache()
+
     companion object {
         private const val PAGE_SIZE = 1000
     }

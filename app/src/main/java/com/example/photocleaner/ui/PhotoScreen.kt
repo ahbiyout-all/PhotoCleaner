@@ -134,6 +134,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var showLog by remember { mutableStateOf(false) }
     var showTrash by remember { mutableStateOf(false) }
     var showWorkspace by remember { mutableStateOf(false) }
+    var showReset by remember { mutableStateOf(false) }
     var bucketExpanded by remember { mutableStateOf(false) }
     var sequenceChoices by remember { mutableStateOf<List<List<Photo>>>(emptyList()) }
     var showSequences by remember { mutableStateOf(false) }
@@ -167,6 +168,19 @@ fun PhotoScreen(vm: PhotoViewModel) {
     LaunchedEffect(state.workspaceReady) {
         if (state.workspaceReady > 0) {
             showWorkspace = true
+        }
+    }
+
+    LaunchedEffect(state.resetSignal) {
+        if (state.resetSignal > 0) {
+            selected = emptySet()
+            showSelectedOnly = false
+            sequenceChoices = emptyList()
+            showSequences = false
+            sequenceInfo = null
+            checkedSequences = emptySet()
+            editingSequence = null
+            includedInEdit = emptySet()
         }
     }
 
@@ -263,6 +277,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     item {
                         TextButton(onClick = { vm.refreshWorkspace(); showWorkspace = true }) {
                             Text("작업공간 ${state.workspaceEntries.size}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    item {
+                        TextButton(onClick = { showReset = true }) {
+                            Text("초기화", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -422,6 +441,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     item {
                         TextButton(onClick = { vm.refreshWorkspace(); showWorkspace = true }) {
                             Text("작업공간 ${state.workspaceEntries.size}")
+                        }
+                    }
+                    item {
+                        TextButton(onClick = { showReset = true }) {
+                            Text("초기화")
                         }
                     }
                 }
@@ -820,6 +844,52 @@ fun PhotoScreen(vm: PhotoViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = { editingSequence = null }) { Text("취소") }
+            }
+        )
+    }
+
+    if (showReset) {
+        AlertDialog(
+            onDismissRequest = { showReset = false },
+            title = { Text("초기화 옵션") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "필요한 항목만 초기화하세요. 휴지통/작업공간 원본 삭제는 포함되지 않습니다.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedButton(
+                        onClick = { vm.resetFilters(); showReset = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("필터/선택 초기화") }
+                    OutlinedButton(
+                        onClick = { vm.clearScanResults(); showReset = false },
+                        enabled = !state.scanning,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("스캔 결과 지우기") }
+                    OutlinedButton(
+                        onClick = { vm.clearCache(); showReset = false },
+                        enabled = !state.scanning,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("스캔 캐시 초기화") }
+                    OutlinedButton(
+                        onClick = { vm.clearDeleteLog(); showReset = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("삭제 기록 초기화") }
+                    OutlinedButton(
+                        onClick = { vm.clearWorkspace(); showReset = false },
+                        enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("작업공간 비우기") }
+                    OutlinedButton(
+                        onClick = { vm.emptyTrash(); showReset = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("휴지통 비우기") }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showReset = false }) { Text("닫기") }
             }
         )
     }

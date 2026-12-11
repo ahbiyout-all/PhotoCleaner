@@ -102,6 +102,7 @@ class PhotoViewModel(
         val workspaceTotal: Int = 0,
         val workspaceReady: Int = 0,
         val workspaceMessage: String? = null,
+        val resetSignal: Int = 0,
         val message: String? = null
     )
 
@@ -574,6 +575,50 @@ class PhotoViewModel(
         viewModelScope.launch {
             workspaceRepository.clear()
             _uiState.value = _uiState.value.copy(workspaceMessage = "작업공간을 비웠습니다.")
+        }
+    }
+
+    fun resetFilters() {
+        _uiState.value = _uiState.value.copy(
+            query = "",
+            sort = SortMode.DATE_DESC,
+            groupFilter = GroupFilter.ALL,
+            dateFilter = DateFilter.ALL,
+            sizeFilter = SizeFilter.ALL,
+            excludeScreenshots = false,
+            blurMode = BlurMode.ALL,
+            showAllPhotos = false,
+            bucket = null,
+            resetSignal = _uiState.value.resetSignal + 1,
+            message = "필터와 선택을 초기화했습니다."
+        )
+    }
+
+    fun clearScanResults() {
+        if (_uiState.value.scanning) return
+        _uiState.value = _uiState.value.copy(
+            groups = emptyList(),
+            allPhotos = emptyList(),
+            buckets = emptyList(),
+            progress = 0,
+            total = 0,
+            scanStage = "",
+            message = "스캔 결과를 초기화했습니다."
+        )
+    }
+
+    fun clearCache() {
+        if (_uiState.value.scanning) return
+        viewModelScope.launch {
+            repository.clearCache()
+            _uiState.value = _uiState.value.copy(message = "스캔 캐시를 초기화했습니다. 다음 스캔에서 다시 분석합니다.")
+        }
+    }
+
+    fun clearDeleteLog() {
+        viewModelScope.launch {
+            repository.clearLog()
+            _uiState.value = _uiState.value.copy(message = "삭제 기록을 초기화했습니다.")
         }
     }
 

@@ -68,6 +68,10 @@ class PhotoStore(context: Context) {
         dataStore.edit { prefs -> prefs.remove(LOG_KEY) }
     }
 
+    suspend fun clearCache() {
+        dataStore.edit { prefs -> prefs.remove(CACHE_KEY) }
+    }
+
     companion object {
         private val CACHE_KEY = stringSetPreferencesKey("hash_cache")
         private val LOG_KEY = stringSetPreferencesKey("delete_log")
