@@ -3,6 +3,7 @@ package com.example.photocleaner.data
 import com.example.photocleaner.util.HashUtil
 
 object Grouping {
+    private val EMPTY_LONGS = LongArray(0)
     data class PhotoGroup<T>(
         val key: String,
         val items: List<T>,
@@ -25,7 +26,8 @@ object Grouping {
         id: (T) -> Long,
         sha256: (T) -> String,
         dHash: (T) -> Long,
-        similarityThreshold: Int = 5
+        similarityThreshold: Int = 5,
+        extraDHashes: (T) -> LongArray = { EMPTY_LONGS }
     ): List<PhotoGroup<T>> {
         val groups = mutableListOf<PhotoGroup<T>>()
 
@@ -36,7 +38,9 @@ object Grouping {
             }
 
         val exactIds = groups.flatMap { group -> group.items.map(id) }.toSet()
-        val candidates = items.filter { item -> id(item) !in exactIds && dHash(item) != 0L }
+        val candidates = items.filter { item ->
+            id(item) !in exactIds && (dHash(item) != 0L || extraDHashes(item).any { it != 0L })
+        }
         if (candidates.size < 2) {
             return groups.sortedByDescending { it.items.size }
         }
@@ -61,10 +65,35 @@ object Grouping {
             if (ra != rb) parent[rb] = ra
         }
 
+        fun hashesOf(index: Int): LongArray {
+            val item = candidates[index]
+            val primary = dHash(item)
+            val extras = extraDHashes(item)
+            if (extras.isEmpty()) return if (primary != 0L) longArrayOf(primary) else EMPTY_LONGS
+            val out = ArrayList<Long>(1 + extras.size)
+            if (primary != 0L) out += primary
+            for (h in extras) if (h != 0L && out.none { it == h }) out += h
+            if (out.isEmpty()) return EMPTY_LONGS
+            return out.toLongArray()
+        }
+
+        fun distance(i: Int, j: Int): Int {
+            val a = hashesOf(i)
+            val b = hashesOf(j)
+            if (a.isEmpty() || b.isEmpty()) return Int.MAX_VALUE
+            var best = Int.MAX_VALUE
+            for (ha in a) {
+                for (hb in b) {
+                    val d = HashUtil.hamming(ha, hb)
+                    if (d < best) best = d
+                    if (best == 0) return 0
+                }
+            }
+            return best
+        }
+
         fun maybeUnion(i: Int, j: Int) {
-            if (find(i) != find(j) &&
-                HashUtil.hamming(dHash(candidates[i]), dHash(candidates[j])) <= similarityThreshold
-            ) {
+            if (find(i) != find(j) && distance(i, j) <= similarityThreshold) {
                 union(i, j)
             }
         }
@@ -78,11 +107,17 @@ object Grouping {
             }
         } else {
             val buckets = mutableMapOf<Pair<Int, Int>, MutableList<Int>>()
-            for ((index, item) in candidates.withIndex()) {
-                val hash = dHash(item)
-                for (chunk in 0 until 8) {
-                    val value = ((hash shr (chunk * 8)) and 0xFFL).toInt()
-                    buckets.getOrPut(chunk to value) { mutableListOf() } += index
+            for (index in candidates.indices) {
+                val hs = hashesOf(index)
+                val seen = HashSet<Int>(hs.size * 8)
+                for (hash in hs) {
+                    for (chunk in 0 until 8) {
+                        val value = ((hash shr (chunk * 8)) and 0xFFL).toInt()
+                        val key = (chunk shl 8) or value
+                        if (seen.add(key)) {
+                            buckets.getOrPut(chunk to value) { mutableListOf() } += index
+                        }
+                    }
                 }
             }
             for (bucket in buckets.values) {

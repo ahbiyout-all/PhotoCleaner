@@ -165,7 +165,9 @@ private fun encodeCache(id: String, entry: CacheEntry): String = encode(
     entry.exif.aperture,
     entry.exif.exposure,
     entry.partialHash,
-    entry.blurScore.toString()
+    entry.blurScore.toString(),
+    entry.dHash2.toString(),
+    entry.dHash3.toString()
 )
 
 private fun decodeCache(raw: String): Pair<String, CacheEntry>? {
@@ -189,7 +191,9 @@ private fun decodeCache(raw: String): Pair<String, CacheEntry>? {
             dHash = p[4].toLong(),
             exif = exif,
             partialHash = if (p.size >= 13) p[12] else "",
-            blurScore = if (p.size >= 14) p[13].toDoubleOrNull() ?: -1.0 else -1.0
+            blurScore = if (p.size >= 14) p[13].toDoubleOrNull() ?: -1.0 else -1.0,
+            dHash2 = if (p.size >= 15) p[14].toLongOrNull() ?: 0L else 0L,
+            dHash3 = if (p.size >= 16) p[15].toLongOrNull() ?: 0L else 0L
         )
     } catch (e: NumberFormatException) {
         null

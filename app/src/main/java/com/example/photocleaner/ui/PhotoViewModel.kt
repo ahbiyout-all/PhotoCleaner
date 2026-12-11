@@ -196,7 +196,11 @@ class PhotoViewModel(
                     id = { it.id },
                     sha256 = { it.sha256 },
                     dHash = { it.dHash },
-                    similarityThreshold = threshold
+                    similarityThreshold = threshold,
+                    extraDHashes = { p ->
+                        if (p.mediaKind == MediaKind.VIDEO) longArrayOf(p.dHash2, p.dHash3).filter { it != 0L }.toLongArray()
+                        else LongArray(0)
+                    }
                 )
                 val reclaimable = Grouping.reclaimableBytes(groups) { it.size }
                 _uiState.value = _uiState.value.copy(
@@ -322,7 +326,11 @@ class PhotoViewModel(
             id = { it.id },
             sha256 = { it.sha256 },
             dHash = { it.dHash },
-            similarityThreshold = _uiState.value.similarityThreshold
+            similarityThreshold = _uiState.value.similarityThreshold,
+            extraDHashes = { p ->
+                if (p.mediaKind == MediaKind.VIDEO) longArrayOf(p.dHash2, p.dHash3).filter { it != 0L }.toLongArray()
+                else LongArray(0)
+            }
         )
         _uiState.value = _uiState.value.copy(groups = groups)
     }

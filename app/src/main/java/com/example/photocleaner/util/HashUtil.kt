@@ -73,21 +73,28 @@ object HashUtil {
         thumbnailMetrics(resolver, uri).first
 
     /**
-     * 동영상 프레임에서 (차분 해시, -1.0)을 계산합니다.
-     * 중간 프레임을 우선 사용해 썸네일보다 안정적인 비교 값을 얻습니다.
+     * 동영상 프레임에서 (대표 차분 해시, -1.0)을 계산합니다.
+     * 여러 프레임을 샘플링해 안정적인 대표 해시를 고릅니다.
      */
     fun videoFrameMetrics(resolver: ContentResolver, uri: Uri, durationMs: Long = 0L): Pair<Long, Double> {
+        val hashes = videoFrameHashes(resolver, uri, durationMs)
+        return (hashes.firstOrNull { it != 0L } ?: 0L) to -1.0
+    }
+
+    /** 동영상의 여러 프레임에서 dHash를 샘플링합니다(유사도 비교 정확도 향상용). */
+    fun videoFrameHashes(resolver: ContentResolver, uri: Uri, durationMs: Long = 0L): List<Long> {
         val retriever = MediaMetadataRetriever()
         val pfd = try { resolver.openFileDescriptor(uri, "r") } catch (e: Exception) { null }
         return try {
-            if (pfd == null) return thumbnailMetrics(resolver, uri).first.let { it to -1.0 }
+            if (pfd == null) return listOf(thumbnailMetrics(resolver, uri).first).filter { it != 0L }
             retriever.setDataSource(pfd.fileDescriptor)
             val duration = durationMs.takeIf { it > 0 } ?: (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L)
             val candidatesUs = if (duration > 0) {
-                listOf(duration / 2, duration / 4, (duration * 3) / 4, 1_000L).map { it * 1000L }
+                listOf(duration / 2, duration / 4, (duration * 3) / 4, duration / 10, (duration * 9) / 10).map { it * 1000L }
             } else {
-                listOf(1_000_000L, 2_000_000L, 0L)
+                listOf(1_000_000L, 2_000_000L, 500_000L)
             }
+            val out = ArrayList<Long>(3)
             for (timeUs in candidatesUs) {
                 val bitmap = try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -103,14 +110,19 @@ object HashUtil {
                 if (bitmap != null) {
                     val hash = bitmapMetrics(bitmap).first
                     bitmap.recycle()
-                    if (hash != 0L) return hash to -1.0
+                    if (hash != 0L && out.none { existing -> hamming(existing, hash) == 0 }) {
+                        out += hash
+                    }
+                    if (out.size >= 3) break
                 }
             }
-            val fallback = thumbnailMetrics(resolver, uri)
-            fallback.first to -1.0
+            if (out.isEmpty()) {
+                val fallback = thumbnailMetrics(resolver, uri).first
+                if (fallback != 0L) listOf(fallback) else emptyList()
+            } else out
         } catch (e: Exception) {
-            val fallback = runCatching { thumbnailMetrics(resolver, uri) }.getOrDefault(0L to -1.0)
-            fallback.first to -1.0
+            val fallback = runCatching { thumbnailMetrics(resolver, uri).first }.getOrDefault(0L)
+            if (fallback != 0L) listOf(fallback) else emptyList()
         } finally {
             runCatching { retriever.release() }
             runCatching { pfd?.close() }

@@ -75,19 +75,29 @@ class PhotoRepository(
                         entries[index] = if (reusable) {
                             cached!!
                         } else {
-                            val metrics = if (photo.mediaKind == MediaKind.VIDEO) {
-                                HashUtil.videoFrameMetrics(resolver, photo.uri, photo.durationMs)
+                            if (photo.mediaKind == MediaKind.VIDEO) {
+                                val hashes = HashUtil.videoFrameHashes(resolver, photo.uri, photo.durationMs)
+                                CacheEntry(
+                                    size = photo.size,
+                                    dateModified = photo.dateModified,
+                                    sha256 = "",
+                                    partialHash = HashUtil.partialSha256(resolver, photo.uri),
+                                    dHash = hashes.getOrElse(0) { 0L },
+                                    blurScore = -1.0,
+                                    dHash2 = hashes.getOrElse(1) { 0L },
+                                    dHash3 = hashes.getOrElse(2) { 0L }
+                                )
                             } else {
-                                HashUtil.thumbnailMetrics(resolver, photo.uri)
+                                val metrics = HashUtil.thumbnailMetrics(resolver, photo.uri)
+                                CacheEntry(
+                                    size = photo.size,
+                                    dateModified = photo.dateModified,
+                                    sha256 = "",
+                                    partialHash = HashUtil.partialSha256(resolver, photo.uri),
+                                    dHash = metrics.first,
+                                    blurScore = metrics.second
+                                )
                             }
-                            CacheEntry(
-                                size = photo.size,
-                                dateModified = photo.dateModified,
-                                sha256 = "",
-                                partialHash = HashUtil.partialSha256(resolver, photo.uri),
-                                dHash = metrics.first,
-                                blurScore = if (photo.mediaKind == MediaKind.VIDEO) -1.0 else metrics.second
-                            )
                         }
                         onProgress(done.incrementAndGet(), total)
                     }
@@ -128,7 +138,7 @@ class PhotoRepository(
 
         val resultPhotos = photos.mapIndexed { index, photo ->
             val entry = entries[index]!!
-            photo.copy(sha256 = entry.sha256, dHash = entry.dHash, blurScore = entry.blurScore)
+            photo.copy(sha256 = entry.sha256, dHash = entry.dHash, blurScore = entry.blurScore, dHash2 = entry.dHash2, dHash3 = entry.dHash3)
         }
         LoadResult(resultPhotos, reusedFlags.count { it })
     }

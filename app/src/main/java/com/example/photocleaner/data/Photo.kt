@@ -31,5 +31,7 @@ data class Photo(
     val blurScore: Double = -1.0,
     val mediaKind: MediaKind = MediaKind.IMAGE,
     val durationMs: Long = 0L,
-    val mimeType: String = ""
+    val mimeType: String = "",
+    val dHash2: Long = 0L,
+    val dHash3: Long = 0L
 )
