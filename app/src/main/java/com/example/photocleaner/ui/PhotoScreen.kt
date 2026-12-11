@@ -500,6 +500,13 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             }
                         }
                     }
+                    if (state.allPhotos.any { it.mediaKind == MediaKind.VIDEO }) {
+                        item {
+                            TextButton(onClick = { showSelectedOnly = false; vm.showVideoDuplicatesOnly() }) {
+                                Text("동영상 중복 보기")
+                            }
+                        }
+                    }
                     if (selected.isNotEmpty()) {
                         item { TextButton(onClick = { selected = emptySet(); showSelectedOnly = false }) { Text("선택 해제") } }
                         item {

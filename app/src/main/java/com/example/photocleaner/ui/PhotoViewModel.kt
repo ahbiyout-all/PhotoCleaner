@@ -210,9 +210,12 @@ class PhotoViewModel(
                     message = if (photos.isEmpty()) {
                         "미디어를 찾지 못했습니다."
                     } else {
-                        "총 ${photos.size}장 분석 · ${groups.size}개 그룹 발견 · " +
+                        val photoCount = photos.count { it.mediaKind == MediaKind.IMAGE }
+                        val videoCount = photos.count { it.mediaKind == MediaKind.VIDEO }
+                        val mediaSummary = if (videoCount > 0) "사진 ${photoCount}장·동영상 ${videoCount}개" else "사진 ${photoCount}장"
+                        "총 ${photos.size}개 분석($mediaSummary) · ${groups.size}개 그룹 발견 · " +
                             "%.1f초".format((System.currentTimeMillis() - startedAt) / 1000.0) +
-                            " · 캐시 ${result.cacheHits}장 재사용" +
+                            " · 캐시 ${result.cacheHits}개 재사용" +
                             " · 유사도 ${threshold}" +
                             " · 아낄 용량 ${formatBytes(reclaimable)}"
                     }
@@ -264,6 +267,14 @@ class PhotoViewModel(
 
     fun setMediaFilter(value: MediaFilter) {
         _uiState.value = _uiState.value.copy(mediaFilter = value)
+    }
+
+    fun showVideoDuplicatesOnly() {
+        _uiState.value = _uiState.value.copy(
+            mediaFilter = MediaFilter.VIDEOS,
+            showAllPhotos = false,
+            groupFilter = GroupFilter.ALL
+        )
     }
 
     fun setIncludeVideos(value: Boolean) {
