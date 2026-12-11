@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.example.photocleaner.data.Grouping
+import com.example.photocleaner.data.MediaKind
 import com.example.photocleaner.data.Photo
 import com.example.photocleaner.data.TrashEntry
 import java.io.File
@@ -388,9 +389,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             label = { Text(state.blurMode.label) }
                         )
                         FilterChip(
-                            selected = state.mediaFilter != PhotoViewModel.MediaFilter.ALL,
+                            selected = state.mediaFilter != MediaFilter.ALL,
                             onClick = {
-                                val modes = PhotoViewModel.MediaFilter.values()
+                                val modes = MediaFilter.values()
                                 vm.setMediaFilter(modes[(modes.indexOf(state.mediaFilter) + 1) % modes.size])
                             },
                             label = { Text(state.mediaFilter.label) }
