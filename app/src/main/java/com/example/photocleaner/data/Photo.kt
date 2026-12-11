@@ -12,6 +12,8 @@ data class ExifInfo(
     val exposure: String? = null
 )
 
+enum class MediaKind { IMAGE, VIDEO }
+
 data class Photo(
     val id: Long,
     val uri: Uri,
@@ -26,5 +28,8 @@ data class Photo(
     val sha256: String = "",
     val dHash: Long = 0L,
     val exif: ExifInfo = ExifInfo(),
-    val blurScore: Double = -1.0
+    val blurScore: Double = -1.0,
+    val mediaKind: MediaKind = MediaKind.IMAGE,
+    val durationMs: Long = 0L,
+    val mimeType: String = ""
 )

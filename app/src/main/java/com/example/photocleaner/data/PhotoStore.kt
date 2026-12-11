@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -34,7 +35,8 @@ data class DeleteRecord(
 
 data class AppSettings(
     val similarityThreshold: Int = 5,
-    val trashRetentionDays: Int = 30
+    val trashRetentionDays: Int = 30,
+    val includeVideos: Boolean = false
 )
 
 /** 해시 캐시와 삭제 기록을 DataStore에 보관합니다. */
@@ -50,7 +52,8 @@ class PhotoStore(context: Context) {
     val settings: Flow<AppSettings> = dataStore.data.map { prefs ->
         AppSettings(
             similarityThreshold = (prefs[SIMILARITY_KEY] ?: 5).coerceIn(1, 20),
-            trashRetentionDays = (prefs[RETENTION_KEY] ?: 30).let { if (it in listOf(7, 30, 60)) it else 30 }
+            trashRetentionDays = (prefs[RETENTION_KEY] ?: 30).let { if (it in listOf(7, 30, 60)) it else 30 },
+            includeVideos = prefs[INCLUDE_VIDEOS_KEY] ?: false
         )
     }
 
@@ -58,12 +61,12 @@ class PhotoStore(context: Context) {
         prefs[EXCLUDED_BUCKETS_KEY] ?: emptySet()
     }
 
-    suspend fun readCache(): Map<Long, CacheEntry> {
+    suspend fun readCache(): Map<String, CacheEntry> {
         val raw = dataStore.data.map { it[CACHE_KEY] ?: emptySet() }.first()
         return raw.mapNotNull(::decodeCache).associate { (id, entry) -> id to entry }
     }
 
-    suspend fun writeCache(entries: Map<Long, CacheEntry>) {
+    suspend fun writeCache(entries: Map<String, CacheEntry>) {
         dataStore.edit { prefs ->
             prefs[CACHE_KEY] = entries.entries
                 .take(MAX_CACHE)
@@ -98,6 +101,10 @@ class PhotoStore(context: Context) {
         dataStore.edit { prefs -> prefs[RETENTION_KEY] = safe }
     }
 
+    suspend fun setIncludeVideos(value: Boolean) {
+        dataStore.edit { prefs -> prefs[INCLUDE_VIDEOS_KEY] = value }
+    }
+
     suspend fun setExcludedBuckets(values: Set<String>) {
         dataStore.edit { prefs -> prefs[EXCLUDED_BUCKETS_KEY] = values }
     }
@@ -108,6 +115,7 @@ class PhotoStore(context: Context) {
         private val SIMILARITY_KEY = intPreferencesKey("similarity_threshold")
         private val RETENTION_KEY = intPreferencesKey("trash_retention_days")
         private val EXCLUDED_BUCKETS_KEY = stringSetPreferencesKey("excluded_buckets")
+        private val INCLUDE_VIDEOS_KEY = booleanPreferencesKey("include_videos")
         private const val MAX_CACHE = 200_000
         private const val MAX_LOG = 100
     }
@@ -143,8 +151,8 @@ private fun decode(raw: String): List<String> {
     return result
 }
 
-private fun encodeCache(id: Long, entry: CacheEntry): String = encode(
-    id.toString(),
+private fun encodeCache(id: String, entry: CacheEntry): String = encode(
+    id,
     entry.size.toString(),
     entry.dateModified.toString(),
     entry.sha256,
@@ -160,7 +168,7 @@ private fun encodeCache(id: Long, entry: CacheEntry): String = encode(
     entry.blurScore.toString()
 )
 
-private fun decodeCache(raw: String): Pair<Long, CacheEntry>? {
+private fun decodeCache(raw: String): Pair<String, CacheEntry>? {
     val p = decode(raw)
     if (p.size < 12) return null
     return try {
@@ -173,7 +181,8 @@ private fun decodeCache(raw: String): Pair<Long, CacheEntry>? {
             aperture = p[10].ifBlank { null },
             exposure = p[11].ifBlank { null }
         )
-        p[0].toLong() to CacheEntry(
+        val key = if (p[0].contains(":")) p[0] else "IMAGE:${p[0]}"
+        key to CacheEntry(
             size = p[1].toLong(),
             dateModified = p[2].toLong(),
             sha256 = p[3],

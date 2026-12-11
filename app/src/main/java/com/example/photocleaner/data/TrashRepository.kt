@@ -36,7 +36,9 @@ data class TrashEntry(
     val originalPath: String? = null,
     val deletedAt: Long,
     val expiresAt: Long,
-    val confirmed: Boolean = true
+    val confirmed: Boolean = true,
+    val mediaKind: String = "IMAGE",
+    val durationMs: Long = 0L
 )
 
 /**
@@ -121,7 +123,9 @@ class TrashRepository(context: Context) {
                     originalPath = queryRelativePath(photo.uri),
                     deletedAt = now,
                     expiresAt = now + retentionDays.coerceIn(1, 365) * 24L * 60L * 60L * 1000L,
-                    confirmed = false
+                    confirmed = false,
+                    mediaKind = photo.mediaKind.name,
+                    durationMs = photo.durationMs
                 )
                 onProgress(index + 1, photos.size)
             }
@@ -171,34 +175,38 @@ class TrashRepository(context: Context) {
                 return@withLock false
             }
             val nowSeconds = System.currentTimeMillis() / 1000
+            val isVideo = entry.mediaKind == "VIDEO"
+            val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, entry.fileName)
-                put(MediaStore.Images.Media.MIME_TYPE, entry.mimeType)
-                put(MediaStore.Images.Media.DATE_TAKEN, entry.dateTaken)
-                put(MediaStore.Images.Media.DATE_ADDED, if (entry.dateAdded > 0) entry.dateAdded else nowSeconds)
-                put(
-                    MediaStore.Images.Media.DATE_MODIFIED,
-                    if (entry.dateModified > 0) entry.dateModified else nowSeconds
-                )
+                put(MediaStore.MediaColumns.DISPLAY_NAME, entry.fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, entry.mimeType)
+                if (isVideo) {
+                    put(MediaStore.Video.Media.DATE_TAKEN, entry.dateTaken)
+                    put(MediaStore.Video.Media.DATE_ADDED, if (entry.dateAdded > 0) entry.dateAdded else nowSeconds)
+                    put(MediaStore.Video.Media.DATE_MODIFIED, if (entry.dateModified > 0) entry.dateModified else nowSeconds)
+                    if (entry.durationMs > 0) put(MediaStore.Video.Media.DURATION, entry.durationMs)
+                } else {
+                    put(MediaStore.Images.Media.DATE_TAKEN, entry.dateTaken)
+                    put(MediaStore.Images.Media.DATE_ADDED, if (entry.dateAdded > 0) entry.dateAdded else nowSeconds)
+                    put(MediaStore.Images.Media.DATE_MODIFIED, if (entry.dateModified > 0) entry.dateModified else nowSeconds)
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     put(
-                        MediaStore.Images.Media.RELATIVE_PATH,
+                        MediaStore.MediaColumns.RELATIVE_PATH,
                         entry.originalPath?.takeIf { it.isNotBlank() }
-                            ?: "${Environment.DIRECTORY_PICTURES}/PhotoCleaner"
+                            ?: if (isVideo) "${Environment.DIRECTORY_MOVIES}/PhotoCleaner" else "${Environment.DIRECTORY_PICTURES}/PhotoCleaner"
                     )
-                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                 } else {
                     @Suppress("DEPRECATION")
-                    val dir = File(
-                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                        "PhotoCleaner"
-                    )
+                    val baseDir = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
+                    val dir = File(Environment.getExternalStoragePublicDirectory(baseDir), "PhotoCleaner")
                     if (!dir.exists()) dir.mkdirs()
-                    put(MediaStore.Images.Media.DATA, File(dir, entry.fileName).absolutePath)
+                    put(MediaStore.MediaColumns.DATA, File(dir, entry.fileName).absolutePath)
                 }
             }
             val uri = try {
-                resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                resolver.insert(collection, values)
             } catch (e: Exception) {
                 null
             } ?: return@withLock false
@@ -210,7 +218,7 @@ class TrashRepository(context: Context) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     resolver.update(
                         uri,
-                        ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },
+                        ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
                         null,
                         null
                     )
@@ -269,7 +277,7 @@ class TrashRepository(context: Context) {
         return try {
             resolver.query(
                 uri,
-                arrayOf(MediaStore.Images.Media.RELATIVE_PATH),
+                arrayOf(MediaStore.MediaColumns.RELATIVE_PATH),
                 null,
                 null,
                 null

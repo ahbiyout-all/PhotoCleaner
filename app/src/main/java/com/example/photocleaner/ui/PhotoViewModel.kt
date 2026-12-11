@@ -10,6 +10,7 @@ import com.example.photocleaner.data.ExifInfo
 import com.example.photocleaner.data.GifCreator
 import com.example.photocleaner.data.Grouping
 import com.example.photocleaner.data.Mp4Creator
+import com.example.photocleaner.data.MediaKind
 import com.example.photocleaner.data.Photo
 import com.example.photocleaner.data.PhotoRepository
 import com.example.photocleaner.data.TrashEntry
@@ -58,6 +59,12 @@ enum class BlurMode(val label: String) {
     SHARP_ONLY("선명한 사진만")
 }
 
+enum class MediaFilter(val label: String) {
+    ALL("전체 미디어"),
+    PHOTOS("사진만"),
+    VIDEOS("동영상만")
+}
+
 const val BLUR_THRESHOLD = 600.0
 
 class PhotoViewModel(
@@ -81,6 +88,7 @@ class PhotoViewModel(
         val sizeFilter: SizeFilter = SizeFilter.ALL,
         val excludeScreenshots: Boolean = false,
         val blurMode: BlurMode = BlurMode.ALL,
+        val mediaFilter: MediaFilter = MediaFilter.ALL,
         val showAllPhotos: Boolean = false,
         val allPhotos: List<Photo> = emptyList(),
         val scanStage: String = "",
@@ -107,6 +115,7 @@ class PhotoViewModel(
         val resetSignal: Int = 0,
         val similarityThreshold: Int = 5,
         val trashRetentionDays: Int = 30,
+        val includeVideos: Boolean = false,
         val excludedBuckets: Set<String> = emptySet(),
         val lastTrashBatchCount: Int = 0,
         val message: String? = null
@@ -145,10 +154,12 @@ class PhotoViewModel(
             repository.settings.collect { settings ->
                 val current = _uiState.value
                 val changed = settings.similarityThreshold != current.similarityThreshold ||
-                    settings.trashRetentionDays != current.trashRetentionDays
+                    settings.trashRetentionDays != current.trashRetentionDays ||
+                    settings.includeVideos != current.includeVideos
                 _uiState.value = _uiState.value.copy(
                     similarityThreshold = settings.similarityThreshold,
-                    trashRetentionDays = settings.trashRetentionDays
+                    trashRetentionDays = settings.trashRetentionDays,
+                    includeVideos = settings.includeVideos
                 )
                 if (changed && current.allPhotos.isNotEmpty() && !current.scanning) {
                     regroupAll()
@@ -175,7 +186,8 @@ class PhotoViewModel(
                     },
                     onStage = { stage ->
                         _uiState.value = _uiState.value.copy(scanStage = stage)
-                    }
+                    },
+                    includeVideos = _uiState.value.includeVideos
                 )
                 val photos = result.photos
                 val threshold = _uiState.value.similarityThreshold
@@ -196,7 +208,7 @@ class PhotoViewModel(
                     scanStage = "",
                     buckets = photos.mapNotNull { it.bucket }.distinct().sorted().take(20),
                     message = if (photos.isEmpty()) {
-                        "사진을 찾지 못했습니다."
+                        "미디어를 찾지 못했습니다."
                     } else {
                         "총 ${photos.size}장 분석 · ${groups.size}개 그룹 발견 · " +
                             "%.1f초".format((System.currentTimeMillis() - startedAt) / 1000.0) +
@@ -248,6 +260,14 @@ class PhotoViewModel(
 
     fun setBlurMode(value: BlurMode) {
         _uiState.value = _uiState.value.copy(blurMode = value)
+    }
+
+    fun setMediaFilter(value: MediaFilter) {
+        _uiState.value = _uiState.value.copy(mediaFilter = value)
+    }
+
+    fun setIncludeVideos(value: Boolean) {
+        viewModelScope.launch { repository.setIncludeVideos(value) }
     }
 
     fun setSizeFilter(value: SizeFilter) {
@@ -343,6 +363,7 @@ class PhotoViewModel(
                 val bucketExcluded = photo.bucket != null && photo.bucket in state.excludedBuckets && state.bucket != photo.bucket
                 !bucketExcluded &&
                 (state.bucket == null || photo.bucket == state.bucket) &&
+                    matchesMedia(photo, state.mediaFilter) &&
                     (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
                     matchesBlur(photo, state.blurMode) &&
                     (photo.size >= state.sizeFilter.minBytes) &&
@@ -364,6 +385,7 @@ class PhotoViewModel(
             val bucketExcluded = photo.bucket != null && photo.bucket in state.excludedBuckets && state.bucket != photo.bucket
             !bucketExcluded &&
             (state.bucket == null || photo.bucket == state.bucket) &&
+                matchesMedia(photo, state.mediaFilter) &&
                 (cutoff == null || photo.dateTaken >= cutoff) &&
                 (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
                 matchesBlur(photo, state.blurMode) &&
@@ -386,9 +408,19 @@ class PhotoViewModel(
         BlurMode.SHARP_ONLY -> photo.blurScore < 0 || photo.blurScore >= BLUR_THRESHOLD
     }
 
+    private fun matchesMedia(photo: Photo, filter: MediaFilter): Boolean = when (filter) {
+        MediaFilter.ALL -> true
+        MediaFilter.PHOTOS -> photo.mediaKind == MediaKind.IMAGE
+        MediaFilter.VIDEOS -> photo.mediaKind == MediaKind.VIDEO
+    }
+
     fun makeGif(photos: List<Photo>) {
         if (photos.isEmpty() || _uiState.value.makingGif || _uiState.value.makingVideo) return
-        val targets = photos.sortedBy { it.dateTaken }
+        val targets = photos.filter { it.mediaKind == MediaKind.IMAGE }.sortedBy { it.dateTaken }
+        if (targets.isEmpty()) {
+            _uiState.value = _uiState.value.copy(message = "GIF는 사진만 만들 수 있습니다. 사진을 선택해 주세요.")
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 makingGif = true,
@@ -416,7 +448,11 @@ class PhotoViewModel(
 
     fun makeMp4(photos: List<Photo>) {
         if (photos.isEmpty() || _uiState.value.makingVideo || _uiState.value.makingGif) return
-        val targets = photos.sortedBy { it.dateTaken }
+        val targets = photos.filter { it.mediaKind == MediaKind.IMAGE }.sortedBy { it.dateTaken }
+        if (targets.isEmpty()) {
+            _uiState.value = _uiState.value.copy(message = "MP4는 사진만 만들 수 있습니다. 사진을 선택해 주세요.")
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 makingVideo = true,

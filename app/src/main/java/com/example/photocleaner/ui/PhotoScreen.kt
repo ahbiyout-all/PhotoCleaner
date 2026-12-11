@@ -387,6 +387,14 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             },
                             label = { Text(state.blurMode.label) }
                         )
+                        FilterChip(
+                            selected = state.mediaFilter != PhotoViewModel.MediaFilter.ALL,
+                            onClick = {
+                                val modes = PhotoViewModel.MediaFilter.values()
+                                vm.setMediaFilter(modes[(modes.indexOf(state.mediaFilter) + 1) % modes.size])
+                            },
+                            label = { Text(state.mediaFilter.label) }
+                        )
                     }
                     item {
                         FilterChip(
@@ -622,6 +630,19 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
+                                        if (photo.mediaKind == MediaKind.VIDEO) {
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
+                                                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                                            ) {
+                                                Text(
+                                                    "동영상 ${formatDuration(photo.durationMs)}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onPrimary,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                         if (checked) {
                                             Surface(
                                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
@@ -963,6 +984,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
             title = { Text("설정 / 초기화") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = state.includeVideos, onCheckedChange = { vm.setIncludeVideos(it) })
+                        Text("동영상 포함 스캔(실험)", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("동영상은 정확한 중복(파일 해시) 중심으로 탐지됩니다.", style = MaterialTheme.typography.bodySmall)
                     Text("유사도 임계값: ${state.similarityThreshold} (낮을수록 엄격)", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(3, 5, 8, 12).forEach { v ->
@@ -1432,6 +1458,9 @@ private fun PhotoPreviewDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(photo.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val kindLabel = if (photo.mediaKind == MediaKind.VIDEO) "동영상" else "사진"
+                val duration = if (photo.mediaKind == MediaKind.VIDEO && photo.durationMs > 0) " · ${formatDuration(photo.durationMs)}" else ""
+                Text("종류: $kindLabel$duration", style = MaterialTheme.typography.bodySmall)
                 Text("크기: ${formatSize(photo.size)} · ${photo.width}x${photo.height}", style = MaterialTheme.typography.bodySmall)
                 exif.camera?.let { Text("카메라: $it", style = MaterialTheme.typography.bodySmall) }
                 exif.dateTime?.let { Text("촬영: $it", style = MaterialTheme.typography.bodySmall) }
@@ -1446,7 +1475,7 @@ private fun PhotoPreviewDialog(
                 Row {
                     TextButton(onClick = onDismiss) { Text("닫기") }
                     TextButton(onClick = { onDelete(photo) }) {
-                        Text("이 사진 휴지통으로", color = MaterialTheme.colorScheme.error)
+                        Text("이 ${kindLabel} 휴지통으로", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -1457,6 +1486,14 @@ private fun PhotoPreviewDialog(
 private fun daysLeft(entry: TrashEntry): Long {
     val remain = (entry.expiresAt - System.currentTimeMillis()).coerceAtLeast(0L)
     return (remain + 24L * 60 * 60 * 1000L - 1) / (24L * 60 * 60 * 1000L)
+}
+
+private fun formatDuration(ms: Long): String {
+    if (ms <= 0) return ""
+    val totalSec = ms / 1000
+    val m = totalSec / 60
+    val s = totalSec % 60
+    return "%d:%02d".format(m, s)
 }
 
 private fun formatSize(bytes: Long): String = when {

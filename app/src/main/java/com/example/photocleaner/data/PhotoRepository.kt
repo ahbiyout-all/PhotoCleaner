@@ -44,9 +44,10 @@ class PhotoRepository(
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun load(
         onProgress: (Int, Int) -> Unit,
-        onStage: (String) -> Unit = {}
+        onStage: (String) -> Unit = {},
+        includeVideos: Boolean = false
     ): LoadResult = withContext(Dispatchers.IO) {
-        val photos = queryPhotos()
+        val photos = queryPhotos() + if (includeVideos) queryVideos() else emptyList()
         val total = photos.size
         if (total == 0) return@withContext LoadResult(emptyList(), 0)
 
@@ -63,25 +64,29 @@ class PhotoRepository(
                 chunk.map { index ->
                     async(workers) {
                         val photo = photos[index]
-                        val cached = cache[photo.id]
+                        val key = cacheKey(photo)
+                        val cached = cache[key]
                         val reusable = cached != null &&
                             cached.size == photo.size &&
                             cached.dateModified == photo.dateModified &&
-                            cached.dHash != 0L &&
-                            cached.blurScore >= 0 &&
+                            (photo.mediaKind == MediaKind.VIDEO || (cached.dHash != 0L && cached.blurScore >= 0)) &&
                             (cached.sha256.isNotEmpty() || cached.partialHash.isNotEmpty())
                         if (reusable) reusedFlags[index] = true
                         entries[index] = if (reusable) {
                             cached!!
                         } else {
-                            val metrics = HashUtil.thumbnailMetrics(resolver, photo.uri)
+                            val metrics = if (photo.mediaKind == MediaKind.VIDEO) {
+                                HashUtil.thumbnailMetrics(resolver, photo.uri)
+                            } else {
+                                HashUtil.thumbnailMetrics(resolver, photo.uri)
+                            }
                             CacheEntry(
                                 size = photo.size,
                                 dateModified = photo.dateModified,
                                 sha256 = "",
                                 partialHash = HashUtil.partialSha256(resolver, photo.uri),
                                 dHash = metrics.first,
-                                blurScore = metrics.second
+                                blurScore = if (photo.mediaKind == MediaKind.VIDEO) -1.0 else metrics.second
                             )
                         }
                         onProgress(done.incrementAndGet(), total)
@@ -115,9 +120,9 @@ class PhotoRepository(
             }
         }
 
-        val cacheToSave = LinkedHashMap<Long, CacheEntry>(total)
+        val cacheToSave = LinkedHashMap<String, CacheEntry>(total)
         photos.indices.forEach { index ->
-            cacheToSave[photos[index].id] = entries[index]!!
+            cacheToSave[cacheKey(photos[index])] = entries[index]!!
         }
         store.writeCache(cacheToSave)
 
@@ -128,11 +133,88 @@ class PhotoRepository(
         LoadResult(resultPhotos, reusedFlags.count { it })
     }
 
+    private fun cacheKey(photo: Photo): String = "${photo.mediaKind.name}:${photo.id}"
+
     /** 미리보기에서만 EXIF를 읽습니다. */
     suspend fun exifFor(uri: Uri): ExifInfo = withContext(Dispatchers.IO) {
         ExifReader.read(resolver, uri)
     }
 
+
+    private fun queryVideos(): List<Photo> {
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.SIZE,
+            MediaStore.Video.Media.DATE_ADDED,
+            MediaStore.Video.Media.DATE_MODIFIED,
+            MediaStore.Video.Media.DATE_TAKEN,
+            MediaStore.Video.Media.WIDTH,
+            MediaStore.Video.Media.HEIGHT,
+            MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.Video.Media.DURATION,
+            MediaStore.Video.Media.MIME_TYPE
+        )
+        val result = mutableListOf<Photo>()
+        val seenIds = mutableSetOf<Long>()
+        var offset = 0
+        while (true) {
+            val queryArgs = Bundle().apply {
+                putInt(ContentResolver.QUERY_ARG_LIMIT, PAGE_SIZE)
+                putInt(ContentResolver.QUERY_ARG_OFFSET, offset)
+                putStringArray(
+                    ContentResolver.QUERY_ARG_SORT_COLUMNS,
+                    arrayOf(MediaStore.Video.Media.DATE_TAKEN, MediaStore.Video.Media._ID)
+                )
+                putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
+            }
+            var addedInPage = 0
+            resolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                queryArgs,
+                null
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+                val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
+                val modifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
+                val takenCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_TAKEN)
+                val widthCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
+                val heightCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
+                val bucketCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
+                val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    if (!seenIds.add(id)) continue
+                    val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                    result.add(
+                        Photo(
+                            id = id,
+                            uri = uri,
+                            name = cursor.getString(nameCol) ?: "",
+                            size = cursor.getLong(sizeCol),
+                            dateAdded = cursor.getLong(addedCol),
+                            dateModified = cursor.getLong(modifiedCol),
+                            dateTaken = cursor.getLong(takenCol),
+                            width = cursor.getInt(widthCol),
+                            height = cursor.getInt(heightCol),
+                            bucket = cursor.getString(bucketCol),
+                            mediaKind = MediaKind.VIDEO,
+                            durationMs = cursor.getLong(durationCol),
+                            mimeType = cursor.getString(mimeCol) ?: "video/mp4"
+                        )
+                    )
+                    addedInPage++
+                }
+            }
+            if (addedInPage < PAGE_SIZE) break
+            offset += PAGE_SIZE
+        }
+        return result
+    }
     private fun queryPhotos(): List<Photo> {
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
@@ -251,6 +333,8 @@ class PhotoRepository(
     suspend fun setSimilarityThreshold(value: Int) = store.setSimilarityThreshold(value)
 
     suspend fun setTrashRetentionDays(value: Int) = store.setTrashRetentionDays(value)
+
+    suspend fun setIncludeVideos(value: Boolean) = store.setIncludeVideos(value)
 
     suspend fun setExcludedBuckets(values: Set<String>) = store.setExcludedBuckets(values)
 

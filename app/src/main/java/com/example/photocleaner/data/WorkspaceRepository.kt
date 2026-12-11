@@ -28,7 +28,9 @@ data class WorkspaceEntry(
     val width: Int,
     val height: Int,
     val source: String? = null,
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
+    val mediaKind: String = "IMAGE",
+    val durationMs: Long = 0L
 ) {
     /** GIF/MP4 생성기에서 바로 사용할 수 있도록 파일 URI 기반 Photo로 변환합니다. */
     fun toPhoto(): Photo = Photo(
@@ -41,7 +43,10 @@ data class WorkspaceEntry(
         dateTaken = dateTaken,
         width = width,
         height = height,
-        bucket = "작업공간"
+        bucket = "작업공간",
+        mediaKind = runCatching { MediaKind.valueOf(mediaKind) }.getOrDefault(MediaKind.IMAGE),
+        durationMs = durationMs,
+        mimeType = mimeType
     )
 }
 
@@ -75,7 +80,7 @@ class WorkspaceRepository(context: Context) {
         }
     }
 
-    /** MediaStore 사진들을 작업공간으로 복사합니다. */
+    /** MediaStore 사진/동영상을 작업공간으로 복사합니다. */
     suspend fun importPhotos(
         photos: List<Photo>,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
@@ -93,7 +98,9 @@ class WorkspaceRepository(context: Context) {
                     dateTaken = photo.dateTaken,
                     width = photo.width,
                     height = photo.height,
-                    source = photo.bucket
+                    source = photo.bucket,
+                    mediaKind = photo.mediaKind.name,
+                    durationMs = photo.durationMs
                 )
                 onProgress(index + 1, photos.size)
             }
@@ -105,18 +112,19 @@ class WorkspaceRepository(context: Context) {
         }
     }
 
-    /** SAF로 선택한 폴더의 이미지들을 작업공간으로 복사합니다. */
+    /** SAF로 선택한 폴더의 이미지/동영상을 작업공간으로 복사합니다. */
     suspend fun importTree(
         treeUri: Uri,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): List<WorkspaceEntry> = withContext(Dispatchers.IO) {
-        val documents = listImageDocuments(treeUri)
+        val documents = listMediaDocuments(treeUri)
         if (documents.isEmpty()) {
-            throw IllegalStateException("선택한 폴더에 이미지가 없습니다.")
+            throw IllegalStateException("선택한 폴더에 이미지/동영상이 없습니다.")
         }
         val created = mutableListOf<WorkspaceEntry>()
         try {
             documents.forEachIndexed { index, document ->
+                val isVideo = document.mimeType.startsWith("video/")
                 created += copyOne(
                     uri = document.uri,
                     fileName = document.name,
@@ -124,7 +132,9 @@ class WorkspaceRepository(context: Context) {
                     dateTaken = document.lastModified,
                     width = 0,
                     height = 0,
-                    source = treeUri.toString()
+                    source = treeUri.toString(),
+                    mediaKind = if (isVideo) "VIDEO" else "IMAGE",
+                    durationMs = 0L
                 )
                 onProgress(index + 1, documents.size)
             }
@@ -160,7 +170,9 @@ class WorkspaceRepository(context: Context) {
         dateTaken: Long,
         width: Int,
         height: Int,
-        source: String?
+        source: String?,
+        mediaKind: String = "IMAGE",
+        durationMs: Long = 0L
     ): WorkspaceEntry {
         val ext = extensionFor(mimeType, fileName)
         val file = File(workspaceDir, "${UUID.randomUUID()}.$ext")
@@ -189,7 +201,9 @@ class WorkspaceRepository(context: Context) {
             width = decodedWidth,
             height = decodedHeight,
             source = source,
-            addedAt = now
+            addedAt = now,
+            mediaKind = mediaKind,
+            durationMs = durationMs
         )
     }
 
@@ -209,7 +223,7 @@ class WorkspaceRepository(context: Context) {
         val lastModified: Long
     )
 
-    private fun listImageDocuments(treeUri: Uri): List<DocumentItem> {
+    private fun listMediaDocuments(treeUri: Uri): List<DocumentItem> {
         val treeDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocumentId)
         val projection = arrayOf(
@@ -227,12 +241,12 @@ class WorkspaceRepository(context: Context) {
             if (idIndex < 0 || mimeIndex < 0) return@use
             while (cursor.moveToNext()) {
                 val mime = cursor.getString(mimeIndex) ?: continue
-                if (!mime.startsWith("image/")) continue
+                if (!mime.startsWith("image/") && !mime.startsWith("video/")) continue
                 val documentId = cursor.getString(idIndex) ?: continue
                 val name = if (nameIndex >= 0) {
-                    cursor.getString(nameIndex) ?: "image"
+                    cursor.getString(nameIndex) ?: "media"
                 } else {
-                    "image"
+                    "media"
                 }
                 val lastModified = if (dateIndex >= 0 && !cursor.isNull(dateIndex)) {
                     cursor.getLong(dateIndex)
@@ -275,7 +289,9 @@ class WorkspaceRepository(context: Context) {
                             width = obj.optInt("width"),
                             height = obj.optInt("height"),
                             source = obj.optString("source").takeIf { it.isNotEmpty() },
-                            addedAt = obj.optLong("addedAt")
+                            addedAt = obj.optLong("addedAt"),
+                            mediaKind = obj.optString("mediaKind", "IMAGE"),
+                            durationMs = obj.optLong("durationMs", 0L)
                         )
                     )
                 }
@@ -301,6 +317,8 @@ class WorkspaceRepository(context: Context) {
                         put("height", entry.height)
                         put("source", entry.source ?: "")
                         put("addedAt", entry.addedAt)
+                        put("mediaKind", entry.mediaKind)
+                        put("durationMs", entry.durationMs)
                     }
                 )
             }
@@ -317,6 +335,11 @@ class WorkspaceRepository(context: Context) {
             lower.endsWith(".webp") -> "image/webp"
             lower.endsWith(".heic") || lower.endsWith(".heif") -> "image/heic"
             lower.endsWith(".gif") -> "image/gif"
+            lower.endsWith(".mp4") -> "video/mp4"
+            lower.endsWith(".mov") -> "video/quicktime"
+            lower.endsWith(".mkv") -> "video/x-matroska"
+            lower.endsWith(".webm") -> "video/webm"
+            lower.endsWith(".3gp") -> "video/3gpp"
             else -> "image/jpeg"
         }
     }
@@ -327,6 +350,12 @@ class WorkspaceRepository(context: Context) {
             mimeType.contains("webp") -> "webp"
             mimeType.contains("gif") -> "gif"
             mimeType.contains("heic") || mimeType.contains("heif") -> "heic"
+            mimeType.contains("mp4") -> "mp4"
+            mimeType.contains("quicktime") -> "mov"
+            mimeType.contains("matroska") -> "mkv"
+            mimeType.contains("webm") -> "webm"
+            mimeType.contains("3gpp") -> "3gp"
+            mimeType.startsWith("video/") -> "mp4"
             else -> null
         }
         if (fromMime != null) return fromMime
