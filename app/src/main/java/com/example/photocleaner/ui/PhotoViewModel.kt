@@ -338,9 +338,20 @@ class PhotoViewModel(
     fun recommendedToDeleteForVisibleGroups(): List<Photo> {
         val groups = visibleGroups()
         return groups.flatMap { group ->
-            val best = group.items.maxByOrNull { it.size.toDouble() * it.width * it.height } ?: return@flatMap emptyList()
+            val best = pickBestPhoto(group.items) ?: return@flatMap emptyList()
             group.items.filter { it.id != best.id }
         }.distinctBy { it.id }
+    }
+
+    fun pickBestPhoto(items: List<Photo>): Photo? = items.maxByOrNull { photoScore(it) }
+
+    private fun photoScore(photo: Photo): Double {
+        val resolution = (photo.width.toLong() * photo.height.toLong()).coerceAtLeast(1L).toDouble()
+        return if (photo.mediaKind == MediaKind.VIDEO) {
+            photo.durationMs.toDouble() * 1000.0 + photo.size.toDouble() + resolution
+        } else {
+            photo.size.toDouble() + resolution * 0.001
+        }
     }
 
     fun undoLastTrashMove() {

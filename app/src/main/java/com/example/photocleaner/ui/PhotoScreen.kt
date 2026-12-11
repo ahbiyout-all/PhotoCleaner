@@ -752,7 +752,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     if (showReview && visibleGroups.isNotEmpty()) {
         val safeIndex = reviewGroupIndex.coerceIn(0, visibleGroups.lastIndex)
         val group = visibleGroups[safeIndex]
-        val best = group.items.maxByOrNull { it.size.toDouble() * it.width * it.height }
+        val best = vm.pickBestPhoto(group.items)
         AlertDialog(
             onDismissRequest = { showReview = false },
             title = { Text("그룹 검토 ${safeIndex + 1}/${visibleGroups.size}") },
@@ -784,7 +784,12 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                     )
                                 }
                                 Text(photo.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                                Text(formatSize(photo.size), style = MaterialTheme.typography.bodySmall)
+                                val meta = if (photo.mediaKind == MediaKind.VIDEO) {
+                                    "${formatSize(photo.size)} · ${formatDuration(photo.durationMs)}"
+                                } else {
+                                    formatSize(photo.size)
+                                }
+                                Text(meta, style = MaterialTheme.typography.bodySmall)
                                 if (best?.id == photo.id) {
                                     Text("추천 유지", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 }
@@ -794,7 +799,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = {
-                            val b = group.items.maxByOrNull { it.size.toDouble() * it.width * it.height } ?: return@OutlinedButton
+                            val b = vm.pickBestPhoto(group.items) ?: return@OutlinedButton
                             selected = selected + group.items.filter { it.id != b.id }
                         }) { Text("추천만 남기고 선택") }
                         OutlinedButton(onClick = {
