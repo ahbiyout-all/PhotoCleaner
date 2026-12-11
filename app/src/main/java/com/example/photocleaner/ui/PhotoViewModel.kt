@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 enum class SortMode(val label: String) {
     DATE_DESC("최신순"),
     SIZE_DESC("용량순"),
+    DURATION_DESC("길이순"),
     NAME_ASC("이름순")
 }
 
@@ -200,7 +201,8 @@ class PhotoViewModel(
                     extraDHashes = { p ->
                         if (p.mediaKind == MediaKind.VIDEO) longArrayOf(p.dHash2, p.dHash3).filter { it != 0L }.toLongArray()
                         else LongArray(0)
-                    }
+                    },
+                    durationMs = { if (it.mediaKind == MediaKind.VIDEO) it.durationMs else 0L }
                 )
                 val reclaimable = Grouping.reclaimableBytes(groups) { it.size }
                 _uiState.value = _uiState.value.copy(
@@ -330,7 +332,8 @@ class PhotoViewModel(
             extraDHashes = { p ->
                 if (p.mediaKind == MediaKind.VIDEO) longArrayOf(p.dHash2, p.dHash3).filter { it != 0L }.toLongArray()
                 else LongArray(0)
-            }
+            },
+            durationMs = { if (it.mediaKind == MediaKind.VIDEO) it.durationMs else 0L }
         )
         _uiState.value = _uiState.value.copy(groups = groups)
     }
@@ -428,6 +431,7 @@ class PhotoViewModel(
         return when (state.sort) {
             SortMode.DATE_DESC -> filtered.sortedByDescending { it.dateTaken }
             SortMode.SIZE_DESC -> filtered.sortedByDescending { it.size }
+            SortMode.DURATION_DESC -> filtered.sortedByDescending { it.durationMs }
             SortMode.NAME_ASC -> filtered.sortedBy { it.name.lowercase() }
         }
     }
@@ -871,8 +875,9 @@ class PhotoViewModel(
     private fun sortItems(items: List<Photo>, sort: SortMode, blurOnly: Boolean = false): List<Photo> {
         if (blurOnly) return items.sortedBy { it.blurScore }
         return when (sort) {
-        SortMode.DATE_DESC -> items.sortedByDescending { it.dateTaken }
-        SortMode.SIZE_DESC -> items.sortedByDescending { it.size }
+            SortMode.DATE_DESC -> items.sortedByDescending { it.dateTaken }
+            SortMode.SIZE_DESC -> items.sortedByDescending { it.size }
+            SortMode.DURATION_DESC -> items.sortedByDescending { it.durationMs }
             SortMode.NAME_ASC -> items.sortedBy { it.name.lowercase() }
         }
     }
@@ -884,12 +889,15 @@ class PhotoViewModel(
             }
         }
         return when (sort) {
-        SortMode.DATE_DESC -> compareByDescending<Grouping.PhotoGroup<Photo>> { group ->
-            group.items.maxOfOrNull { it.dateTaken } ?: 0L
-        }
-        SortMode.SIZE_DESC -> compareByDescending<Grouping.PhotoGroup<Photo>> { group ->
-            group.items.sumOf { it.size }
-        }
+            SortMode.DATE_DESC -> compareByDescending<Grouping.PhotoGroup<Photo>> { group ->
+                group.items.maxOfOrNull { it.dateTaken } ?: 0L
+            }
+            SortMode.SIZE_DESC -> compareByDescending<Grouping.PhotoGroup<Photo>> { group ->
+                group.items.sumOf { it.size }
+            }
+            SortMode.DURATION_DESC -> compareByDescending<Grouping.PhotoGroup<Photo>> { group ->
+                group.items.maxOfOrNull { it.durationMs } ?: 0L
+            }
             SortMode.NAME_ASC -> compareBy<Grouping.PhotoGroup<Photo>> { group ->
                 group.items.firstOrNull()?.name?.lowercase() ?: ""
             }

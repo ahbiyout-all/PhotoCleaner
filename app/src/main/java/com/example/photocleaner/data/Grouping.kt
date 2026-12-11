@@ -27,7 +27,8 @@ object Grouping {
         sha256: (T) -> String,
         dHash: (T) -> Long,
         similarityThreshold: Int = 5,
-        extraDHashes: (T) -> LongArray = { EMPTY_LONGS }
+        extraDHashes: (T) -> LongArray = { EMPTY_LONGS },
+        durationMs: (T) -> Long = { 0L }
     ): List<PhotoGroup<T>> {
         val groups = mutableListOf<PhotoGroup<T>>()
 
@@ -77,7 +78,19 @@ object Grouping {
             return out.toLongArray()
         }
 
+        fun durationPenalty(i: Int, j: Int): Int {
+            val da = durationMs(candidates[i])
+            val db = durationMs(candidates[j])
+            if (da <= 0L || db <= 0L) return 0
+            val diff = kotlin.math.abs(da - db)
+            val max = kotlin.math.max(da, db)
+            // 길이가 크게 다르면 같은 영상 후보에서 제외(다른 클립일 가능성 높음)
+            return if (diff > 2000L && diff * 100L > max * 20L) 100 else 0
+        }
+
         fun distance(i: Int, j: Int): Int {
+            val penalty = durationPenalty(i, j)
+            if (penalty >= 100) return Int.MAX_VALUE
             val a = hashesOf(i)
             val b = hashesOf(j)
             if (a.isEmpty() || b.isEmpty()) return Int.MAX_VALUE
