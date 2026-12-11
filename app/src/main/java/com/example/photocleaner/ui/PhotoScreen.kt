@@ -322,7 +322,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 )
             }
 
-            if (state.mediaFilter == PhotoViewModel.MediaFilter.VIDEOS) {
+            if (state.mediaFilter == MediaFilter.VIDEOS) {
                 val videoCount = visiblePhotos.count { it.mediaKind == MediaKind.VIDEO }
                 val videoSize = visiblePhotos.filter { it.mediaKind == MediaKind.VIDEO }.sumOf { it.size }
                 val dupGroups = visibleGroups.count { g -> g.items.any { it.mediaKind == MediaKind.VIDEO } }
