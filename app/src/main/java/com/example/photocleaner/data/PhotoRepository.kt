@@ -76,7 +76,7 @@ class PhotoRepository(
                             cached!!
                         } else {
                             val metrics = if (photo.mediaKind == MediaKind.VIDEO) {
-                                HashUtil.thumbnailMetrics(resolver, photo.uri)
+                                HashUtil.videoFrameMetrics(resolver, photo.uri, photo.durationMs)
                             } else {
                                 HashUtil.thumbnailMetrics(resolver, photo.uri)
                             }

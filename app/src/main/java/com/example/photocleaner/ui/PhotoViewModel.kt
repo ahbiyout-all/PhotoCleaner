@@ -404,8 +404,8 @@ class PhotoViewModel(
 
     private fun matchesBlur(photo: Photo, mode: BlurMode): Boolean = when (mode) {
         BlurMode.ALL -> true
-        BlurMode.BLURRY_ONLY -> photo.blurScore >= 0 && photo.blurScore < BLUR_THRESHOLD
-        BlurMode.SHARP_ONLY -> photo.blurScore < 0 || photo.blurScore >= BLUR_THRESHOLD
+        BlurMode.BLURRY_ONLY -> photo.mediaKind == MediaKind.IMAGE && photo.blurScore >= 0 && photo.blurScore < BLUR_THRESHOLD
+        BlurMode.SHARP_ONLY -> photo.mediaKind == MediaKind.IMAGE && (photo.blurScore < 0 || photo.blurScore >= BLUR_THRESHOLD)
     }
 
     private fun matchesMedia(photo: Photo, filter: MediaFilter): Boolean = when (filter) {

@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.util.Size
@@ -70,6 +71,51 @@ object HashUtil {
 
     fun thumbnailDifferenceHash(resolver: ContentResolver, uri: Uri): Long =
         thumbnailMetrics(resolver, uri).first
+
+    /**
+     * 동영상 프레임에서 (차분 해시, -1.0)을 계산합니다.
+     * 중간 프레임을 우선 사용해 썸네일보다 안정적인 비교 값을 얻습니다.
+     */
+    fun videoFrameMetrics(resolver: ContentResolver, uri: Uri, durationMs: Long = 0L): Pair<Long, Double> {
+        val retriever = MediaMetadataRetriever()
+        val pfd = try { resolver.openFileDescriptor(uri, "r") } catch (e: Exception) { null }
+        return try {
+            if (pfd == null) return thumbnailMetrics(resolver, uri).first.let { it to -1.0 }
+            retriever.setDataSource(pfd.fileDescriptor)
+            val duration = durationMs.takeIf { it > 0 } ?: (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L)
+            val candidatesUs = if (duration > 0) {
+                listOf(duration / 2, duration / 4, (duration * 3) / 4, 1_000L).map { it * 1000L }
+            } else {
+                listOf(1_000_000L, 2_000_000L, 0L)
+            }
+            for (timeUs in candidatesUs) {
+                val bitmap = try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                        retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 96, 96)
+                            ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+                if (bitmap != null) {
+                    val hash = bitmapMetrics(bitmap).first
+                    bitmap.recycle()
+                    if (hash != 0L) return hash to -1.0
+                }
+            }
+            val fallback = thumbnailMetrics(resolver, uri)
+            fallback.first to -1.0
+        } catch (e: Exception) {
+            val fallback = runCatching { thumbnailMetrics(resolver, uri) }.getOrDefault(0L to -1.0)
+            fallback.first to -1.0
+        } finally {
+            runCatching { retriever.release() }
+            runCatching { pfd?.close() }
+        }
+    }
 
     /** 9x8 그레이스케일에서 좌우 픽셀을 비교해 만든 64비트 차분 해시. */
     fun differenceHash(resolver: ContentResolver, uri: Uri): Long =
