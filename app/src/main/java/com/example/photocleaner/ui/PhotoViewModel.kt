@@ -107,6 +107,7 @@ class PhotoViewModel(
         val resetSignal: Int = 0,
         val similarityThreshold: Int = 5,
         val trashRetentionDays: Int = 30,
+        val excludedBuckets: Set<String> = emptySet(),
         val lastTrashBatchCount: Int = 0,
         val message: String? = null
     )
@@ -152,6 +153,11 @@ class PhotoViewModel(
                 if (changed && current.allPhotos.isNotEmpty() && !current.scanning) {
                     regroupAll()
                 }
+            }
+        }
+        viewModelScope.launch {
+            repository.excludedBuckets.collect { buckets ->
+                _uiState.value = _uiState.value.copy(excludedBuckets = buckets)
             }
         }
     }
@@ -267,6 +273,16 @@ class PhotoViewModel(
         viewModelScope.launch { repository.setTrashRetentionDays(value) }
     }
 
+    fun toggleExcludedBucket(bucket: String) {
+        val current = _uiState.value.excludedBuckets
+        val next = if (bucket in current) current - bucket else current + bucket
+        viewModelScope.launch { repository.setExcludedBuckets(next) }
+    }
+
+    fun clearExcludedBuckets() {
+        viewModelScope.launch { repository.setExcludedBuckets(emptySet()) }
+    }
+
     private fun regroupAll() {
         val photos = _uiState.value.allPhotos
         if (photos.isEmpty()) return
@@ -324,6 +340,8 @@ class PhotoViewModel(
                 System.currentTimeMillis() - it * 24 * 60 * 60 * 1000L
             }
             val items = group.items.filter { photo ->
+                val bucketExcluded = photo.bucket != null && photo.bucket in state.excludedBuckets && state.bucket != photo.bucket
+                !bucketExcluded &&
                 (state.bucket == null || photo.bucket == state.bucket) &&
                     (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
                     matchesBlur(photo, state.blurMode) &&
@@ -343,6 +361,8 @@ class PhotoViewModel(
             System.currentTimeMillis() - it * 24 * 60 * 60 * 1000L
         }
         val filtered = state.allPhotos.filter { photo ->
+            val bucketExcluded = photo.bucket != null && photo.bucket in state.excludedBuckets && state.bucket != photo.bucket
+            !bucketExcluded &&
             (state.bucket == null || photo.bucket == state.bucket) &&
                 (cutoff == null || photo.dateTaken >= cutoff) &&
                 (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
@@ -714,6 +734,61 @@ class PhotoViewModel(
         viewModelScope.launch {
             repository.clearLog()
             _uiState.value = _uiState.value.copy(message = "삭제 기록을 초기화했습니다.")
+        }
+    }
+
+    fun buildCleanupReport(): String {
+        val s = _uiState.value
+        val groups = visibleGroups(s)
+        val reclaimable = Grouping.reclaimableBytes(groups) { it.size }
+        val now = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+        return buildString {
+            appendLine("PhotoCleaner 정리 리포트")
+            appendLine("생성 시각: $now")
+            appendLine()
+            appendLine("[스캔]")
+            appendLine("전체 사진: ${s.allPhotos.size}")
+            appendLine("보이는 그룹: ${groups.size}")
+            appendLine("예상 절약 용량: ${formatBytes(reclaimable)}")
+            appendLine("유사도 임계값: ${s.similarityThreshold}")
+            appendLine("휴지통 보관 기간: ${s.trashRetentionDays}일")
+            appendLine("제외 앨범: ${if (s.excludedBuckets.isEmpty()) "(없음)" else s.excludedBuckets.joinToString()}")
+            appendLine()
+            appendLine("[휴지통]")
+            appendLine("보관 중: ${s.trashEntries.size}장 / ${formatBytes(s.trashEntries.sumOf { it.size })}")
+            appendLine()
+            appendLine("[삭제 기록 최근 20건]")
+            s.deleteLog.take(20).forEach { r ->
+                val status = if (r.success) "성공" else "실패"
+                val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(r.time))
+                appendLine("- $time [$status] ${r.name} (${formatBytes(r.size)})")
+            }
+            if (s.deleteLog.isEmpty()) appendLine("- (없음)")
+            appendLine()
+            appendLine("[그룹 상위 20개]")
+            groups.take(20).forEachIndexed { i, g ->
+                val type = if (g.isExact) "완전중복" else "유사"
+                appendLine("${i + 1}. [$type] ${g.items.size}장 / ${formatSizeSum(g.items)}")
+                g.items.take(5).forEach { p -> appendLine("   - ${p.name} (${formatBytes(p.size)})") }
+            }
+        }
+    }
+
+    private fun formatSizeSum(items: List<Photo>): String = formatBytes(items.sumOf { it.size })
+
+    fun buildCleanupCsv(): String {
+        val s = _uiState.value
+        val groups = visibleGroups(s)
+        return buildString {
+            appendLine("group_index,type,item_count,item_name,size_bytes,blur_score,date_taken,bucket")
+            groups.forEachIndexed { index, group ->
+                val type = if (group.isExact) "exact" else "similar"
+                group.items.forEach { p ->
+                    val name = p.name.replace(""", """")
+                    val bucket = (p.bucket ?: "").replace(""", """")
+                    appendLine("${index + 1},$type,${group.items.size},"$name",${p.size},${p.blurScore},${p.dateTaken},"$bucket"")
+                }
+            }
         }
     }
 

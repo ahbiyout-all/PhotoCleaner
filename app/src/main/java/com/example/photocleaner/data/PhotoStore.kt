@@ -54,6 +54,10 @@ class PhotoStore(context: Context) {
         )
     }
 
+    val excludedBuckets: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[EXCLUDED_BUCKETS_KEY] ?: emptySet()
+    }
+
     suspend fun readCache(): Map<Long, CacheEntry> {
         val raw = dataStore.data.map { it[CACHE_KEY] ?: emptySet() }.first()
         return raw.mapNotNull(::decodeCache).associate { (id, entry) -> id to entry }
@@ -94,11 +98,16 @@ class PhotoStore(context: Context) {
         dataStore.edit { prefs -> prefs[RETENTION_KEY] = safe }
     }
 
+    suspend fun setExcludedBuckets(values: Set<String>) {
+        dataStore.edit { prefs -> prefs[EXCLUDED_BUCKETS_KEY] = values }
+    }
+
     companion object {
         private val CACHE_KEY = stringSetPreferencesKey("hash_cache")
         private val LOG_KEY = stringSetPreferencesKey("delete_log")
         private val SIMILARITY_KEY = intPreferencesKey("similarity_threshold")
         private val RETENTION_KEY = intPreferencesKey("trash_retention_days")
+        private val EXCLUDED_BUCKETS_KEY = stringSetPreferencesKey("excluded_buckets")
         private const val MAX_CACHE = 200_000
         private const val MAX_LOG = 100
     }

@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,6 +138,8 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var showTrash by remember { mutableStateOf(false) }
     var showWorkspace by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
+    var showReview by remember { mutableStateOf(false) }
+    var reviewGroupIndex by remember { mutableStateOf(0) }
     var bucketExpanded by remember { mutableStateOf(false) }
     var sequenceChoices by remember { mutableStateOf<List<List<Photo>>>(emptyList()) }
     var showSequences by remember { mutableStateOf(false) }
@@ -480,6 +485,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                 Text("추천 선택")
                             }
                         }
+                        item {
+                            TextButton(onClick = { reviewGroupIndex = 0; showReview = true }) {
+                                Text("검토 모드")
+                            }
+                        }
                     }
                     if (selected.isNotEmpty()) {
                         item { TextButton(onClick = { selected = emptySet(); showSelectedOnly = false }) { Text("선택 해제") } }
@@ -669,12 +679,15 @@ fun PhotoScreen(vm: PhotoViewModel) {
     }
 
     preview?.let { photo ->
+        val previewList = if (state.showAllPhotos) visiblePhotos else visibleGroups.flatMap { it.items }
+        val idx = previewList.indexOfFirst { it.id == photo.id }.let { if (it >= 0) it else 0 }
         PhotoPreviewDialog(
-            photo = photo,
+            photos = if (previewList.isNotEmpty()) previewList else listOf(photo),
+            initialIndex = idx,
             vm = vm,
             onDismiss = { preview = null },
-            onDelete = {
-                selected = setOf(photo)
+            onDelete = { target ->
+                selected = setOf(target)
                 preview = null
                 confirmDelete = true
             }
@@ -703,6 +716,74 @@ fun PhotoScreen(vm: PhotoViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text("취소") }
+            }
+        )
+    }
+
+    if (showReview && visibleGroups.isNotEmpty()) {
+        val safeIndex = reviewGroupIndex.coerceIn(0, visibleGroups.lastIndex)
+        val group = visibleGroups[safeIndex]
+        val best = group.items.maxByOrNull { it.size.toDouble() * it.width * it.height }
+        AlertDialog(
+            onDismissRequest = { showReview = false },
+            title = { Text("그룹 검토 ${safeIndex + 1}/${visibleGroups.size}") },
+            text = {
+                Column {
+                    Text(
+                        if (group.isExact) "완전 중복 · ${group.items.size}장" else "유사 사진 · ${group.items.size}장",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    best?.let { Text("추천 유지: ${it.name}", style = MaterialTheme.typography.bodySmall) }
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(group.items, key = { it.id }) { photo ->
+                            val isSelected = photo in selected
+                            Column(modifier = Modifier.width(140.dp)) {
+                                Box(modifier = Modifier.size(140.dp).toggleable(value = isSelected, onValueChange = { checked ->
+                                    selected = if (checked) selected + photo else selected - photo
+                                })) {
+                                    AsyncImage(
+                                        model = photo.uri,
+                                        contentDescription = photo.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    Checkbox(
+                                        checked = isSelected,
+                                        onCheckedChange = null,
+                                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
+                                    )
+                                }
+                                Text(photo.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                                Text(formatSize(photo.size), style = MaterialTheme.typography.bodySmall)
+                                if (best?.id == photo.id) {
+                                    Text("추천 유지", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = {
+                            val b = group.items.maxByOrNull { it.size.toDouble() * it.width * it.height } ?: return@OutlinedButton
+                            selected = selected + group.items.filter { it.id != b.id }
+                        }) { Text("추천만 남기고 선택") }
+                        OutlinedButton(onClick = {
+                            selected = selected - group.items.toSet()
+                        }) { Text("이 그룹 선택 해제") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (safeIndex < visibleGroups.lastIndex) reviewGroupIndex = safeIndex + 1 else showReview = false
+                }) { Text(if (safeIndex < visibleGroups.lastIndex) "다음 그룹" else "완료") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { if (safeIndex > 0) reviewGroupIndex = safeIndex - 1 }, enabled = safeIndex > 0) { Text("이전") }
+                    TextButton(onClick = { showReview = false }) { Text("닫기") }
+                }
             }
         )
     }
@@ -898,7 +979,43 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             }
                         }
                     }
+                    if (state.bucket != null) {
+                        val excluded = state.bucket in state.excludedBuckets
+                        OutlinedButton(onClick = { vm.toggleExcludedBucket(state.bucket!!) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (excluded) "현재 앨범 제외 해제: ${state.bucket}" else "현재 앨범 제외: ${state.bucket}", maxLines = 1)
+                        }
+                    }
+                    if (state.excludedBuckets.isNotEmpty()) {
+                        Text("제외된 앨범: ${state.excludedBuckets.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { vm.clearExcludedBuckets() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("제외 앨범 초기화")
+                        }
+                    }
                     Spacer(Modifier.height(4.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val report = vm.buildCleanupReport()
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "PhotoCleaner 정리 리포트")
+                                putExtra(Intent.EXTRA_TEXT, report)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "정리 리포트 공유"))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("정리 리포트 공유(텍스트)") }
+                    OutlinedButton(
+                        onClick = {
+                            val csv = vm.buildCleanupCsv()
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/csv"
+                                putExtra(Intent.EXTRA_SUBJECT, "PhotoCleaner 정리 리포트 CSV")
+                                putExtra(Intent.EXTRA_TEXT, csv)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "정리 리포트 공유(CSV)"))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("정리 리포트 공유(CSV)") }
                     Text(
                         "필요한 항목만 초기화하세요. 원본 갤러리 사진은 직접 삭제하지 않습니다.",
                         style = MaterialTheme.typography.bodySmall
@@ -1258,60 +1375,77 @@ private fun GroupCard(
 
 @Composable
 private fun PhotoPreviewDialog(
-    photo: Photo,
+    photos: List<Photo>,
+    initialIndex: Int,
     vm: PhotoViewModel,
     onDismiss: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: (Photo) -> Unit
 ) {
+    if (photos.isEmpty()) return
+    var index by remember(photos, initialIndex) { mutableStateOf(initialIndex.coerceIn(0, photos.lastIndex)) }
+    val photo = photos[index]
     var exif by remember(photo.id) { mutableStateOf(photo.exif) }
     LaunchedEffect(photo.id) { exif = vm.exifFor(photo) }
+    var scale by remember(photo.id) { mutableStateOf(1f) }
+    var offsetX by remember(photo.id) { mutableStateOf(0f) }
+    var offsetY by remember(photo.id) { mutableStateOf(0f) }
+
     Dialog(onDismissRequest = onDismiss) {
-        Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                AsyncImage(
-                    model = photo.uri,
-                    contentDescription = photo.name,
-                    contentScale = ContentScale.Fit,
+        Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("이전") }
+                    Text("${index + 1}/${photos.size}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { if (index < photos.lastIndex) index++ }, enabled = index < photos.lastIndex) { Text("다음") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { scale = 1f; offsetX = 0f; offsetY = 0f }) { Text("원본 크기") }
+                }
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(340.dp)
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = photo.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "크기: ${formatSize(photo.size)} · ${photo.width}x${photo.height}",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                exif.camera?.let {
-                    Text("카메라: $it", style = MaterialTheme.typography.bodySmall)
+                        .height(360.dp)
+                        .pointerInput(photo.id) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                scale = (scale * zoom).coerceIn(1f, 5f)
+                                if (scale <= 1f) {
+                                    offsetX = 0f; offsetY = 0f
+                                } else {
+                                    offsetX += pan.x
+                                    offsetY += pan.y
+                                }
+                            }
+                        }
+                ) {
+                    AsyncImage(
+                        model = photo.uri,
+                        contentDescription = photo.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = offsetX
+                                translationY = offsetY
+                            }
+                    )
                 }
-                exif.dateTime?.let {
-                    Text("촬영: $it", style = MaterialTheme.typography.bodySmall)
-                }
+                Spacer(Modifier.height(8.dp))
+                Text(photo.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("크기: ${formatSize(photo.size)} · ${photo.width}x${photo.height}", style = MaterialTheme.typography.bodySmall)
+                exif.camera?.let { Text("카메라: $it", style = MaterialTheme.typography.bodySmall) }
+                exif.dateTime?.let { Text("촬영: $it", style = MaterialTheme.typography.bodySmall) }
                 if (exif.latitude != null && exif.longitude != null) {
-                    Text(
-                        text = "위치: " + "%.6f, %.6f".format(exif.latitude, exif.longitude),
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text("위치: " + "%.6f, %.6f".format(exif.latitude, exif.longitude), style = MaterialTheme.typography.bodySmall)
                 }
-                exif.iso?.let {
-                    Text("ISO: $it", style = MaterialTheme.typography.bodySmall)
-                }
+                exif.iso?.let { Text("ISO: $it", style = MaterialTheme.typography.bodySmall) }
                 if (photo.blurScore >= 0) {
-                    Text(
-                        "흐림 점수: %.0f (낮을수록 흐림)".format(photo.blurScore),
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text("흐림 점수: %.0f (낮을수록 흐림)".format(photo.blurScore), style = MaterialTheme.typography.bodySmall)
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 Row {
                     TextButton(onClick = onDismiss) { Text("닫기") }
-                    TextButton(onClick = onDelete) {
+                    TextButton(onClick = { onDelete(photo) }) {
                         Text("이 사진 휴지통으로", color = MaterialTheme.colorScheme.error)
                     }
                 }

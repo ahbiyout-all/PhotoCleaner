@@ -33,6 +33,7 @@ class PhotoRepository(
 
     val deleteLog: Flow<List<DeleteRecord>> = store.deleteLog
     val settings = store.settings
+    val excludedBuckets = store.excludedBuckets
 
     /**
      * 제한 없이 전체 사진을 스캔합니다.
@@ -250,6 +251,8 @@ class PhotoRepository(
     suspend fun setSimilarityThreshold(value: Int) = store.setSimilarityThreshold(value)
 
     suspend fun setTrashRetentionDays(value: Int) = store.setTrashRetentionDays(value)
+
+    suspend fun setExcludedBuckets(values: Set<String>) = store.setExcludedBuckets(values)
 
     companion object {
         private const val PAGE_SIZE = 1000
