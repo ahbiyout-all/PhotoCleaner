@@ -23,7 +23,9 @@ data class CacheEntry(
     val dHash: Long,
     val exif: ExifInfo = ExifInfo(),
     val partialHash: String = "",
-    val blurScore: Double = -1.0
+    val blurScore: Double = -1.0,
+    val dHash2: Long = 0L,
+    val dHash3: Long = 0L
 )
 
 data class DeleteRecord(
