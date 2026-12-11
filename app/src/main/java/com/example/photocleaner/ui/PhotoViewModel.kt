@@ -784,9 +784,9 @@ class PhotoViewModel(
             groups.forEachIndexed { index, group ->
                 val type = if (group.isExact) "exact" else "similar"
                 group.items.forEach { p ->
-                    val name = p.name.replace(""", """")
-                    val bucket = (p.bucket ?: "").replace(""", """")
-                    appendLine("${index + 1},$type,${group.items.size},"$name",${p.size},${p.blurScore},${p.dateTaken},"$bucket"")
+                    val name = p.name.replace("\"", "\"\"")
+                    val bucket = (p.bucket ?: "").replace("\"", "\"\"")
+                    appendLine("${index + 1},$type,${group.items.size},\"$name\",${p.size},${p.blurScore},${p.dateTaken},\"$bucket\"")
                 }
             }
         }
