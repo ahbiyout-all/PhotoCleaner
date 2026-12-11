@@ -221,6 +221,40 @@ class PhotoViewModel(
         scanJob?.cancel()
     }
 
+
+    suspend fun exifFor(photo: Photo): ExifInfo = repository.exifFor(photo.uri)
+
+    fun setQuery(value: String) {
+        _uiState.value = _uiState.value.copy(query = value)
+    }
+
+    fun setSort(mode: SortMode) {
+        _uiState.value = _uiState.value.copy(sort = mode)
+    }
+
+    fun setExcludeScreenshots(value: Boolean) {
+        _uiState.value = _uiState.value.copy(excludeScreenshots = value)
+    }
+
+    fun setShowAllPhotos(value: Boolean) {
+        _uiState.value = _uiState.value.copy(showAllPhotos = value)
+    }
+
+    fun setBlurMode(value: BlurMode) {
+        _uiState.value = _uiState.value.copy(blurMode = value)
+    }
+
+    fun setSizeFilter(value: SizeFilter) {
+        _uiState.value = _uiState.value.copy(sizeFilter = value)
+    }
+
+    fun setDateFilter(filter: DateFilter) {
+        _uiState.value = _uiState.value.copy(dateFilter = filter)
+    }
+
+    fun setGroupFilter(filter: GroupFilter) {
+        _uiState.value = _uiState.value.copy(groupFilter = filter)
+    }
     fun setBucket(bucket: String?) {
         _uiState.value = _uiState.value.copy(bucket = bucket)
     }
