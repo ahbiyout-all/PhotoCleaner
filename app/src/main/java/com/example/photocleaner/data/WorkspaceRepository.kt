@@ -155,6 +155,20 @@ class WorkspaceRepository(context: Context) {
         }
     }
 
+    suspend fun move(entryId: String, delta: Int) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val list = _entries.value.toMutableList()
+            val from = list.indexOfFirst { it.id == entryId }
+            if (from < 0) return@withLock
+            val to = (from + delta).coerceIn(0, list.lastIndex)
+            if (to == from) return@withLock
+            val item = list.removeAt(from)
+            list.add(to, item)
+            writeIndex(list)
+            _entries.value = list
+        }
+    }
+
     suspend fun clear() = withContext(Dispatchers.IO) {
         mutex.withLock {
             _entries.value.forEach { runCatching { File(it.filePath).delete() } }

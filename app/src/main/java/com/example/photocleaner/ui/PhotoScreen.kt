@@ -105,6 +105,10 @@ fun PhotoScreen(vm: PhotoViewModel) {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
+        val partial = Build.VERSION.SDK_INT >= 34 &&
+            result[Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED] == true &&
+            result[Manifest.permission.READ_MEDIA_IMAGES] != true &&
+            result[Manifest.permission.READ_MEDIA_VIDEO] != true
         val granted = if (Build.VERSION.SDK_INT >= 34) {
             result[Manifest.permission.READ_MEDIA_IMAGES] == true ||
                 result[Manifest.permission.READ_MEDIA_VIDEO] == true ||
@@ -112,6 +116,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
         } else {
             result.values.any { it }
         }
+        vm.setPartialAccess(partial)
         if (granted) {
             vm.scan()
         } else {
@@ -353,6 +358,21 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+            if (state.needsRescan) {
+                Row(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    OutlinedButton(onClick = { vm.scan() }, enabled = !state.scanning) {
+                        Text("지금 다시 스캔")
+                    }
+                }
+            }
+            if (state.partialAccess && !state.scanning) {
+                Text(
+                    text = "Android 부분 접근 상태입니다. 전체 사진/동영상을 보려면 시스템 권한에서 ‘전체 허용’을 선택하세요.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                 )
             }
 
@@ -1286,6 +1306,10 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                             formatSize(entry.size)
                                         }
                                         Text(meta, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Column {
+                                        TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, -1) }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("↑") }
+                                        TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, 1) }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("↓") }
                                     }
                                     TextButton(
                                         onClick = { vm.removeWorkspaceEntry(entry) },

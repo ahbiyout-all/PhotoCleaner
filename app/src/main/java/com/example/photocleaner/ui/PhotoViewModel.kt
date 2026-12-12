@@ -119,6 +119,8 @@ class PhotoViewModel(
         val includeVideos: Boolean = false,
         val excludedBuckets: Set<String> = emptySet(),
         val lastTrashBatchCount: Int = 0,
+        val needsRescan: Boolean = false,
+        val partialAccess: Boolean = false,
         val message: String? = null
     )
 
@@ -176,7 +178,7 @@ class PhotoViewModel(
 
     fun scan() {
         if (_uiState.value.scanning) return
-        _uiState.value = _uiState.value.copy(scanning = true, message = null, scanStage = "준비 중…")
+        _uiState.value = _uiState.value.copy(scanning = true, message = null, scanStage = "준비 중…", needsRescan = false)
         scanJob = viewModelScope.launch {
             try {
                 trashRepository.initialize()
@@ -223,7 +225,8 @@ class PhotoViewModel(
                             "%.1f초".format((System.currentTimeMillis() - startedAt) / 1000.0) +
                             " · 캐시 ${result.cacheHits}개 재사용" +
                             " · 유사도 ${threshold}" +
-                            " · 아낄 용량 ${formatBytes(reclaimable)}"
+                            " · 아낄 용량 ${formatBytes(reclaimable)}" +
+                            if (_uiState.value.partialAccess) " · 일부 항목만 접근 허용됨" else ""
                     }
                 )
             } catch (e: CancellationException) {
@@ -246,6 +249,10 @@ class PhotoViewModel(
 
     fun cancelScan() {
         scanJob?.cancel()
+    }
+
+    fun setPartialAccess(value: Boolean) {
+        _uiState.value = _uiState.value.copy(partialAccess = value)
     }
 
 
@@ -297,6 +304,7 @@ class PhotoViewModel(
         viewModelScope.launch {
             repository.setIncludeVideos(value)
             _uiState.value = _uiState.value.copy(
+                needsRescan = _uiState.value.allPhotos.isNotEmpty(),
                 message = if (value) "동영상 포함 스캔이 켜졌습니다. 다시 스캔하면 동영상이 포함됩니다."
                 else "동영상 포함 스캔이 꺼졌습니다. 다시 스캔하면 사진만 표시됩니다."
             )
@@ -791,6 +799,11 @@ class PhotoViewModel(
         }
     }
 
+    fun moveWorkspaceEntry(entryId: String, delta: Int) {
+        if (_uiState.value.copyingToWorkspace || _uiState.value.makingGif || _uiState.value.makingVideo) return
+        viewModelScope.launch { workspaceRepository.move(entryId, delta) }
+    }
+
     fun resetFilters() {
         _uiState.value = _uiState.value.copy(
             query = "",
@@ -878,13 +891,13 @@ class PhotoViewModel(
         val s = _uiState.value
         val groups = visibleGroups(s)
         return buildString {
-            appendLine("group_index,type,item_count,item_name,size_bytes,blur_score,date_taken,bucket")
+            appendLine("group_index,type,item_count,media_kind,item_name,size_bytes,blur_score,date_taken,duration_ms,bucket")
             groups.forEachIndexed { index, group ->
                 val type = if (group.isExact) "exact" else "similar"
                 group.items.forEach { p ->
                     val name = p.name.replace("\"", "\"\"")
                     val bucket = (p.bucket ?: "").replace("\"", "\"\"")
-                    appendLine("${index + 1},$type,${group.items.size},\"$name\",${p.size},${p.blurScore},${p.dateTaken},\"$bucket\"")
+                    appendLine("${index + 1},$type,${group.items.size},${p.mediaKind.name.lowercase()},\"$name\",${p.size},${p.blurScore},${p.dateTaken},${p.durationMs},\"$bucket\"")
                 }
             }
         }
