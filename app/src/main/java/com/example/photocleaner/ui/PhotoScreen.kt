@@ -565,6 +565,40 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 }
             }
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { vm.refreshWorkspace(); showWorkspace = true },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("작업공간 열기 (${state.workspaceEntries.size})", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = {
+                        when {
+                            selected.isNotEmpty() -> vm.copySelectionToWorkspace(selected.toList())
+                            state.bucket != null -> vm.copyAlbumToWorkspace()
+                            else -> { vm.refreshWorkspace(); showWorkspace = true }
+                        }
+                    },
+                    enabled = !state.copyingToWorkspace && !state.scanning && !state.movingToTrash,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        when {
+                            selected.isNotEmpty() -> "선택→작업공간 (${selected.size})"
+                            state.bucket != null -> "앨범→작업공간"
+                            else -> "작업공간 만들기"
+                        },
+                        maxLines = 1
+                    )
+                }
+            }
+
             if (selected.isNotEmpty()) {
                 Row(
                     modifier = Modifier
