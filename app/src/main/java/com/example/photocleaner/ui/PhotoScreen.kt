@@ -1274,10 +1274,17 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                     },
                                     enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo
                                 ) { Text("선택 제거") }
+                                TextButton(
+                                    onClick = {
+                                        val toRemove = workspaceEntries.filter { it.id !in workspaceSelected }
+                                        vm.removeWorkspaceEntries(toRemove)
+                                    },
+                                    enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo
+                                ) { Text("선택만 남기기") }
                             }
                         }
                         LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
-                            items(workspaceEntries, key = { it.id }) { entry ->
+                            itemsIndexed(workspaceEntries, key = { _, entry -> entry.id }) { index, entry ->
                                 val checked = entry.id in workspaceSelected
                                 Row(
                                     modifier = Modifier
@@ -1301,7 +1308,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                     Spacer(Modifier.width(8.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            entry.fileName,
+                                            "${index + 1}. ${entry.fileName}",
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -1400,7 +1407,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                     Spacer(Modifier.width(8.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            entry.fileName,
+                                            "${index + 1}. ${entry.fileName}",
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
