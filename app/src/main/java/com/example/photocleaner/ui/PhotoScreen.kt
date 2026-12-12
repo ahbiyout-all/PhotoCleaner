@@ -265,6 +265,27 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     item {
+                        FilterChip(
+                            selected = state.mediaFilter == MediaFilter.PHOTOS,
+                            onClick = { vm.setMediaFilter(MediaFilter.PHOTOS); vm.setShowAllPhotos(state.showAllPhotos) },
+                            label = { Text("사진", style = MaterialTheme.typography.bodySmall) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.mediaFilter == MediaFilter.VIDEOS,
+                            onClick = { showSelectedOnly = false; vm.enterVideoCleanupMode() },
+                            label = { Text("동영상", style = MaterialTheme.typography.bodySmall) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.mediaFilter == MediaFilter.ALL,
+                            onClick = { vm.setMediaFilter(MediaFilter.ALL) },
+                            label = { Text("전체", style = MaterialTheme.typography.bodySmall) }
+                        )
+                    }
+                    item {
                         Text(
                             text = if (state.showAllPhotos) "전체 ${visiblePhotos.size}장" else "그룹 ${visibleGroups.size}개",
                             style = MaterialTheme.typography.bodySmall,
