@@ -60,12 +60,22 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
 
+      - name: Build release AAB (unsigned unless signing secrets provided)
+        run: gradle bundleRelease --no-daemon
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: photo-cleaner-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Upload release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: photo-cleaner-release-aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: warn
 
       - name: Publish debug APK release
         if: github.event_name == 'push'

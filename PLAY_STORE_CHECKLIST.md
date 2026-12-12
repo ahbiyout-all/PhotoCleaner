@@ -3,6 +3,8 @@
 ## 필수 (출시 전)
 - [ ] `applicationId`를 고유 패키지명으로 변경 (`com.example.photocleaner` 제거)
 - [ ] 릴리스 서명 설정(Play App Signing / 업로드 키)
+  - 로컬: `keystore.properties` (`keystore.properties.example` 참고)
+  - CI: `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
 - [ ] AAB(`bundleRelease`) 빌드 확인
 - [ ] `versionCode` / `versionName` 릴리스 정책 확정
 - [ ] 개인정보처리방침 URL 준비 (`PRIVACY_POLICY.md` 초안 기반)
