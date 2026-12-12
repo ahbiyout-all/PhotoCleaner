@@ -374,6 +374,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                 )
+                Row(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    OutlinedButton(onClick = { permissionLauncher.launch(permissions) }) {
+                        Text("접근 범위 변경/추가 선택")
+                    }
+                }
             }
 
             if (state.mediaFilter == MediaFilter.VIDEOS) {

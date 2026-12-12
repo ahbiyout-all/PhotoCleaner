@@ -47,7 +47,9 @@ class PhotoRepository(
         onStage: (String) -> Unit = {},
         includeVideos: Boolean = false
     ): LoadResult = withContext(Dispatchers.IO) {
-        val photos = queryPhotos() + if (includeVideos) queryVideos() else emptyList()
+        val images = queryPhotos()
+        val videos = if (includeVideos) queryVideos() else emptyList()
+        val photos = images + videos
         val total = photos.size
         if (total == 0) return@withContext LoadResult(emptyList(), 0)
 
@@ -56,7 +58,10 @@ class PhotoRepository(
         val reusedFlags = BooleanArray(total)
         val done = AtomicInteger(0)
         val workers = Dispatchers.IO.limitedParallelism(4)
-        onStage("썸네일 해시 분석 중…")
+        onStage(
+            if (includeVideos) "해시 분석 중… (사진 ${images.size}장, 동영상 ${videos.size}개)"
+            else "썸네일 해시 분석 중…"
+        )
 
         coroutineScope {
             photos.indices.chunked(64).forEach { chunk ->
@@ -113,7 +118,7 @@ class PhotoRepository(
             .flatten()
             .filter { index -> entries[index]?.sha256.isNullOrEmpty() }
 
-        onStage("전체 해시 확인 중…")
+        onStage(if (includeVideos) "전체 해시 확인 중… (동영상 포함)" else "전체 해시 확인 중…")
         if (candidatesForFullHash.isNotEmpty()) {
             coroutineScope {
                 candidatesForFullHash.chunked(64).forEach { chunk ->
