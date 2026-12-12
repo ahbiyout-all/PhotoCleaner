@@ -73,6 +73,7 @@ import com.example.photocleaner.data.Grouping
 import com.example.photocleaner.data.MediaKind
 import com.example.photocleaner.data.Photo
 import com.example.photocleaner.data.TrashEntry
+import com.example.photocleaner.data.WorkspaceEntry
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
