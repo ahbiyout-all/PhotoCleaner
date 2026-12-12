@@ -835,12 +835,19 @@ fun PhotoScreen(vm: PhotoViewModel) {
 
     if (confirmDelete) {
         val deleteSize = selected.sumOf { it.size }
+        val photoCount = selected.count { it.mediaKind == MediaKind.IMAGE }
+        val videoCount = selected.count { it.mediaKind == MediaKind.VIDEO }
+        val kindText = when {
+            photoCount > 0 && videoCount > 0 -> "사진 ${photoCount}장, 동영상 ${videoCount}개"
+            videoCount > 0 -> "동영상 ${videoCount}개"
+            else -> "사진 ${photoCount}장"
+        }
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("휴지통으로 이동") },
             text = {
                 Text(
-                    "선택한 ${selected.size}장 (${formatSize(deleteSize)})을 휴지통으로 옮길까요?\n" +
+                    "선택한 항목 ${selected.size}개 ($kindText, ${formatSize(deleteSize)})을 휴지통으로 옮길까요?\n" +
                         "${state.trashRetentionDays}일 동안 보관된 뒤 자동으로 완전 삭제됩니다. 그동안 복원할 수 있습니다."
                 )
             },
