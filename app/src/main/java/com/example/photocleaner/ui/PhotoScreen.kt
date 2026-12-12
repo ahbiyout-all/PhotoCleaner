@@ -84,8 +84,14 @@ fun PhotoScreen(vm: PhotoViewModel) {
     val state by vm.uiState.collectAsState()
 
     val permissions = when {
+        Build.VERSION.SDK_INT >= 34 -> arrayOf(
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        )
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
-            Manifest.permission.READ_MEDIA_IMAGES
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VIDEO
         )
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> arrayOf(
             Manifest.permission.READ_EXTERNAL_STORAGE
@@ -99,10 +105,17 @@ fun PhotoScreen(vm: PhotoViewModel) {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        if (result.values.all { it }) {
+        val granted = if (Build.VERSION.SDK_INT >= 34) {
+            result[Manifest.permission.READ_MEDIA_IMAGES] == true ||
+                result[Manifest.permission.READ_MEDIA_VIDEO] == true ||
+                result[Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED] == true
+        } else {
+            result.values.any { it }
+        }
+        if (granted) {
             vm.scan()
         } else {
-            Toast.makeText(context, "사진 접근 권한이 필요합니다.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "사진/동영상 접근 권한이 필요합니다.", Toast.LENGTH_SHORT).show()
         }
     }
 

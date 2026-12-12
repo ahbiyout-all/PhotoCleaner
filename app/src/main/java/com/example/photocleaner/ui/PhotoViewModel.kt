@@ -294,7 +294,13 @@ class PhotoViewModel(
     }
 
     fun setIncludeVideos(value: Boolean) {
-        viewModelScope.launch { repository.setIncludeVideos(value) }
+        viewModelScope.launch {
+            repository.setIncludeVideos(value)
+            _uiState.value = _uiState.value.copy(
+                message = if (value) "동영상 포함 스캔이 켜졌습니다. 다시 스캔하면 동영상이 포함됩니다."
+                else "동영상 포함 스캔이 꺼졌습니다. 다시 스캔하면 사진만 표시됩니다."
+            )
+        }
     }
 
     fun setSizeFilter(value: SizeFilter) {
