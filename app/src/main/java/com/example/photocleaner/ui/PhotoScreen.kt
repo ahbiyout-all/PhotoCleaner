@@ -1113,13 +1113,21 @@ fun PhotoScreen(vm: PhotoViewModel) {
     }
 
     if (showWorkspace) {
+        var workspaceSelected by remember { mutableStateOf(setOf<String>()) }
+        val workspaceEntries = state.workspaceEntries
+        LaunchedEffect(workspaceEntries) {
+            val ids = workspaceEntries.map { it.id }.toSet()
+            workspaceSelected = workspaceSelected.intersect(ids)
+        }
+        val selectedWorkspaceEntries = workspaceEntries.filter { it.id in workspaceSelected }
+        val targetWorkspaceEntries = if (selectedWorkspaceEntries.isNotEmpty()) selectedWorkspaceEntries else workspaceEntries
         AlertDialog(
             onDismissRequest = { showWorkspace = false },
             title = { Text("임시 작업공간") },
             text = {
                 Column {
                     Text(
-                        "원본을 건드리지 않고 복사본으로 다음 작업을 준비합니다.",
+                        "원본을 건드리지 않고 복사본으로 다음 작업을 준비합니다. 항목을 선택하면 선택한 항목만 GIF/MP4로 만들 수 있습니다.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(8.dp))
@@ -1175,22 +1183,43 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "작업공간 ${state.workspaceEntries.size}장 · " +
-                            formatSize(state.workspaceEntries.sumOf { it.size }),
+                        "작업공간 ${workspaceEntries.size}개 · ${formatSize(workspaceEntries.sumOf { it.size })}" +
+                            if (selectedWorkspaceEntries.isNotEmpty()) " / 선택 ${selectedWorkspaceEntries.size}개" else "",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    if (state.workspaceEntries.isEmpty()) {
+                    if (workspaceEntries.isEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         Text("작업공간이 비어 있습니다.", style = MaterialTheme.typography.bodySmall)
                     } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = { workspaceSelected = workspaceEntries.map { it.id }.toSet() }) { Text("전체 선택") }
+                            TextButton(onClick = { workspaceSelected = emptySet() }) { Text("선택 해제") }
+                            if (selectedWorkspaceEntries.isNotEmpty()) {
+                                TextButton(
+                                    onClick = {
+                                        vm.removeWorkspaceEntries(selectedWorkspaceEntries)
+                                        workspaceSelected = emptySet()
+                                    },
+                                    enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo
+                                ) { Text("선택 제거") }
+                            }
+                        }
                         LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
-                            items(state.workspaceEntries, key = { it.id }) { entry ->
+                            items(workspaceEntries, key = { it.id }) { entry ->
+                                val checked = entry.id in workspaceSelected
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .toggleable(
+                                            value = checked,
+                                            onValueChange = { on ->
+                                                workspaceSelected = if (on) workspaceSelected + entry.id else workspaceSelected - entry.id
+                                            }
+                                        )
                                         .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Checkbox(checked = checked, onCheckedChange = null)
                                     AsyncImage(
                                         model = File(entry.filePath),
                                         contentDescription = entry.fileName,
@@ -1204,10 +1233,12 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Text(
-                                            formatSize(entry.size),
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
+                                        val meta = if (entry.mediaKind == "VIDEO") {
+                                            "${formatSize(entry.size)} · ${formatDuration(entry.durationMs)} · 동영상"
+                                        } else {
+                                            formatSize(entry.size)
+                                        }
+                                        Text(meta, style = MaterialTheme.typography.bodySmall)
                                     }
                                     TextButton(
                                         onClick = { vm.removeWorkspaceEntry(entry) },
@@ -1221,21 +1252,21 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             }
                         }
                         Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (selectedWorkspaceEntries.isNotEmpty()) "선택한 ${selectedWorkspaceEntries.size}개로 만들기" else "전체 ${workspaceEntries.size}개로 만들기",
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Button(
-                                onClick = { vm.makeWorkspaceGif() },
-                                enabled = !state.makingGif &&
-                                    !state.makingVideo &&
-                                    !state.copyingToWorkspace,
+                                onClick = { vm.makeGif(targetWorkspaceEntries.map { it.toPhoto() }) },
+                                enabled = !state.makingGif && !state.makingVideo && !state.copyingToWorkspace,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text("GIF 만들기", maxLines = 1)
                             }
                             Button(
-                                onClick = { vm.makeWorkspaceMp4() },
-                                enabled = !state.makingVideo &&
-                                    !state.makingGif &&
-                                    !state.copyingToWorkspace,
+                                onClick = { vm.makeMp4(targetWorkspaceEntries.map { it.toPhoto() }) },
+                                enabled = !state.makingVideo && !state.makingGif && !state.copyingToWorkspace,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text("MP4 만들기", maxLines = 1)
@@ -1246,8 +1277,8 @@ fun PhotoScreen(vm: PhotoViewModel) {
             },
             confirmButton = {
                 TextButton(
-                    onClick = { vm.clearWorkspace() },
-                    enabled = state.workspaceEntries.isNotEmpty() &&
+                    onClick = { vm.clearWorkspace(); workspaceSelected = emptySet() },
+                    enabled = workspaceEntries.isNotEmpty() &&
                         !state.copyingToWorkspace &&
                         !state.makingGif &&
                         !state.makingVideo

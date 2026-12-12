@@ -764,6 +764,18 @@ class PhotoViewModel(
         }
     }
 
+    fun removeWorkspaceEntries(entries: List<WorkspaceEntry>) {
+        if (entries.isEmpty()) return
+        if (_uiState.value.copyingToWorkspace) return
+        if (_uiState.value.makingGif || _uiState.value.makingVideo) return
+        viewModelScope.launch {
+            entries.forEach { workspaceRepository.remove(it) }
+            _uiState.value = _uiState.value.copy(
+                workspaceMessage = "작업공간에서 ${entries.size}개를 제거했습니다."
+            )
+        }
+    }
+
     fun clearWorkspace() {
         if (_uiState.value.copyingToWorkspace) return
         if (_uiState.value.makingGif || _uiState.value.makingVideo) return
