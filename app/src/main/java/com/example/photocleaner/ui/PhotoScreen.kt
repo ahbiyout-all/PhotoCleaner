@@ -1407,7 +1407,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                     Spacer(Modifier.width(8.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            "${index + 1}. ${entry.fileName}",
+                                            entry.fileName,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
