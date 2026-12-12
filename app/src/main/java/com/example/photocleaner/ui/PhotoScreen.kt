@@ -159,6 +159,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var showTrash by remember { mutableStateOf(false) }
     var showWorkspace by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
     var showReview by remember { mutableStateOf(false) }
     var reviewGroupIndex by remember { mutableStateOf(0) }
     var bucketExpanded by remember { mutableStateOf(false) }
@@ -333,6 +334,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     item {
                         TextButton(onClick = { showReset = true }) {
                             Text("초기화", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    item {
+                        TextButton(onClick = { showPrivacy = true }) {
+                            Text("안내", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -537,6 +543,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     item {
                         TextButton(onClick = { showReset = true }) {
                             Text("초기화")
+                        }
+                    }
+                    item {
+                        TextButton(onClick = { showPrivacy = true }) {
+                            Text("안내")
                         }
                     }
                 }
@@ -1189,6 +1200,32 @@ fun PhotoScreen(vm: PhotoViewModel) {
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showReset = false }) { Text("닫기") }
+            }
+        )
+    }
+
+    if (showPrivacy) {
+        AlertDialog(
+            onDismissRequest = { showPrivacy = false },
+            title = { Text("안내 (권한/저장)") },
+            text = {
+                LazyColumn {
+                    item {
+                        Text(
+                            "• 이 앱은 사진/동영상 정리를 위해 미디어 읽기 권한을 사용합니다.\n" +
+                            "• 기본적으로 사진/동영상을 외부 서버로 업로드하지 않습니다(기기 내 처리).\n" +
+                            "• 스캔 캐시/설정/삭제 기록/휴지통·작업공간 인덱스는 앱 내부에 저장됩니다.\n" +
+                            "• 휴지통/작업공간은 원본 보호를 위해 앱 내부 저장소에 복사본을 보관할 수 있습니다(앱 삭제 시 함께 삭제될 수 있음).\n" +
+                            "• GIF는 Pictures/PhotoCleaner, MP4는 Movies/PhotoCleaner에 저장됩니다.\n" +
+                            "• 정리 리포트는 공유 시트로 내보내며, 사용자가 선택한 앱에 전달됩니다.\n\n" +
+                            "Play 스토어 출시 전에는 개인정보처리방침/데이터 보안 문서를 실제 배포 내용에 맞게 최종 확인하세요.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPrivacy = false }) { Text("확인") }
             }
         )
     }
