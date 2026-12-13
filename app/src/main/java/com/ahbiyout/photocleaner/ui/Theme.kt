@@ -1,4 +1,4 @@
-package com.example.photocleaner.ui
+package com.ahbiyout.photocleaner.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme

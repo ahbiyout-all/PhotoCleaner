@@ -1,4 +1,4 @@
-package com.example.photocleaner.util
+package com.ahbiyout.photocleaner.util
 
 import android.content.ContentResolver
 import android.graphics.Bitmap

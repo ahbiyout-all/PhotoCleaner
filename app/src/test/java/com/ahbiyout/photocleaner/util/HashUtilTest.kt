@@ -1,4 +1,4 @@
-package com.example.photocleaner.util
+package com.ahbiyout.photocleaner.util
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

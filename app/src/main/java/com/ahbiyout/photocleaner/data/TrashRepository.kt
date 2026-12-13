@@ -1,4 +1,4 @@
-package com.example.photocleaner.data
+package com.ahbiyout.photocleaner.data
 
 import android.content.ContentResolver
 import android.content.ContentValues

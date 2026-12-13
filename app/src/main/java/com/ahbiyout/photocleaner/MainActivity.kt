@@ -1,19 +1,19 @@
-package com.example.photocleaner
+package com.ahbiyout.photocleaner
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.example.photocleaner.data.GifCreator
-import com.example.photocleaner.data.Mp4Creator
-import com.example.photocleaner.data.PhotoRepository
-import com.example.photocleaner.data.PhotoStore
-import com.example.photocleaner.data.TrashRepository
-import com.example.photocleaner.data.WorkspaceRepository
-import com.example.photocleaner.ui.PhotoCleanerTheme
-import com.example.photocleaner.ui.PhotoScreen
-import com.example.photocleaner.ui.PhotoViewModel
+import com.ahbiyout.photocleaner.data.GifCreator
+import com.ahbiyout.photocleaner.data.Mp4Creator
+import com.ahbiyout.photocleaner.data.PhotoRepository
+import com.ahbiyout.photocleaner.data.PhotoStore
+import com.ahbiyout.photocleaner.data.TrashRepository
+import com.ahbiyout.photocleaner.data.WorkspaceRepository
+import com.ahbiyout.photocleaner.ui.PhotoCleanerTheme
+import com.ahbiyout.photocleaner.ui.PhotoScreen
+import com.ahbiyout.photocleaner.ui.PhotoViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

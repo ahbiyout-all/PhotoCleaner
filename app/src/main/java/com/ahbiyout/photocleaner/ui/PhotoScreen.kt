@@ -1,4 +1,4 @@
-package com.example.photocleaner.ui
+package com.ahbiyout.photocleaner.ui
 
 import android.Manifest
 import android.app.Activity
@@ -69,11 +69,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
-import com.example.photocleaner.data.Grouping
-import com.example.photocleaner.data.MediaKind
-import com.example.photocleaner.data.Photo
-import com.example.photocleaner.data.TrashEntry
-import com.example.photocleaner.data.WorkspaceEntry
+import com.ahbiyout.photocleaner.data.Grouping
+import com.ahbiyout.photocleaner.data.MediaKind
+import com.ahbiyout.photocleaner.data.Photo
+import com.ahbiyout.photocleaner.data.TrashEntry
+import com.ahbiyout.photocleaner.data.WorkspaceEntry
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date

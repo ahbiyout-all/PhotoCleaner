@@ -1,4 +1,4 @@
-package com.example.photocleaner.data
+package com.ahbiyout.photocleaner.data
 
 import android.content.ContentValues
 import android.content.Context
@@ -12,7 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.media.MediaScannerConnection
 import android.provider.MediaStore
-import com.example.photocleaner.util.GifEncoder
+import com.ahbiyout.photocleaner.util.GifEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

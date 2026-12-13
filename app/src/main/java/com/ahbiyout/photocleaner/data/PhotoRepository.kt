@@ -1,4 +1,4 @@
-package com.example.photocleaner.data
+package com.ahbiyout.photocleaner.data
 
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -8,7 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
-import com.example.photocleaner.util.HashUtil
+import com.ahbiyout.photocleaner.util.HashUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async

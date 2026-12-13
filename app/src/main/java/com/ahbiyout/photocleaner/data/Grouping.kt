@@ -1,6 +1,6 @@
-package com.example.photocleaner.data
+package com.ahbiyout.photocleaner.data
 
-import com.example.photocleaner.util.HashUtil
+import com.ahbiyout.photocleaner.util.HashUtil
 
 object Grouping {
     private val EMPTY_LONGS = LongArray(0)

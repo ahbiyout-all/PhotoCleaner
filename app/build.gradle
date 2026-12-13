@@ -17,11 +17,11 @@ def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD') ?: keystoreProper
 def hasReleaseSigning = releaseStoreFile && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
 
 android {
-    namespace 'com.example.photocleaner'
+    namespace 'com.ahbiyout.photocleaner'
     compileSdk 34
 
     defaultConfig {
-        applicationId 'com.example.photocleaner'
+        applicationId 'com.ahbiyout.photocleaner'
         minSdk 26
         targetSdk 34
         versionCode 1

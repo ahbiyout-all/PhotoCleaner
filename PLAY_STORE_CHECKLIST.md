@@ -1,7 +1,7 @@
 # Play Store 출시 체크리스트 (PhotoCleaner)
 
 ## 필수 (출시 전)
-- [ ] `applicationId`를 고유 패키지명으로 변경 (`com.example.photocleaner` 제거)
+- [ ] `applicationId`를 고유 패키지명으로 변경 (`com.ahbiyout.photocleaner` 제거)
 - [ ] 릴리스 서명 설정(Play App Signing / 업로드 키)
   - 로컬: `keystore.properties` (`keystore.properties.example` 참고)
   - CI: `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
