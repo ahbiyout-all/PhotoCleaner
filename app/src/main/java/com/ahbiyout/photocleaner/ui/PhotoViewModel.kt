@@ -42,7 +42,7 @@ enum class DateFilter(val label: String, val days: Long?) {
 }
 
 enum class GroupFilter(val label: String) {
-    ALL("전체"),
+    ALL("모든 그룹"),
     EXACT("완전중복"),
     SIMILAR("유사")
 }
@@ -279,7 +279,60 @@ class PhotoViewModel(
     }
 
     fun setMediaFilter(value: MediaFilter) {
-        _uiState.value = _uiState.value.copy(mediaFilter = value)
+        val s = _uiState.value
+        _uiState.value = s.copy(
+            mediaFilter = value,
+            sort = if (value != MediaFilter.VIDEOS && s.sort == SortMode.DURATION_DESC) {
+                SortMode.DATE_DESC
+            } else {
+                s.sort
+            }
+        )
+    }
+
+    fun showAllPhotosMode() {
+        val s = _uiState.value
+        _uiState.value = s.copy(
+            showAllPhotos = true,
+            mediaFilter = MediaFilter.PHOTOS,
+            sort = if (s.sort == SortMode.DURATION_DESC) SortMode.DATE_DESC else s.sort
+        )
+    }
+
+    fun showAllMediaMode() {
+        val s = _uiState.value
+        _uiState.value = s.copy(
+            showAllPhotos = true,
+            mediaFilter = MediaFilter.ALL,
+            sort = if (s.sort == SortMode.DURATION_DESC) SortMode.DATE_DESC else s.sort
+        )
+    }
+
+    fun showAllVideosMode() {
+        _uiState.value = _uiState.value.copy(
+            showAllPhotos = true,
+            mediaFilter = MediaFilter.VIDEOS,
+            sort = SortMode.DURATION_DESC,
+            blurMode = BlurMode.ALL
+        )
+    }
+
+    fun showGroupMode() {
+        _uiState.value = _uiState.value.copy(showAllPhotos = false)
+    }
+
+    fun clearFiltersForAllView() {
+        _uiState.value = _uiState.value.copy(
+            query = "",
+            sort = SortMode.DATE_DESC,
+            groupFilter = GroupFilter.ALL,
+            dateFilter = DateFilter.ALL,
+            sizeFilter = SizeFilter.ALL,
+            excludeScreenshots = false,
+            blurMode = BlurMode.ALL,
+            bucket = null,
+            message = "필터를 해제했습니다."
+        )
     }
 
     fun showVideoDuplicatesOnly() {

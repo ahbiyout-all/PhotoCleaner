@@ -180,6 +180,17 @@ fun PhotoScreen(vm: PhotoViewModel) {
         }
     } else baseGroups
     val visiblePhotos = if (showSelectedOnly) basePhotos.filter { it in selected } else basePhotos
+    val hasActiveFilters = state.query.isNotBlank() ||
+        state.dateFilter != DateFilter.ALL ||
+        state.sizeFilter != SizeFilter.ALL ||
+        state.blurMode != BlurMode.ALL ||
+        state.excludeScreenshots ||
+        state.bucket != null
+    val allViewTitle = when (state.mediaFilter) {
+        MediaFilter.PHOTOS -> "전체 사진"
+        MediaFilter.VIDEOS -> "전체 동영상"
+        MediaFilter.ALL -> "전체 미디어"
+    }
     LaunchedEffect(state.gifReady) {
         if (state.gifReady > 0) {
             selected = emptySet()
@@ -288,7 +299,10 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     item {
                         FilterChip(
                             selected = state.mediaFilter == MediaFilter.PHOTOS,
-                            onClick = { vm.setMediaFilter(MediaFilter.PHOTOS); vm.setShowAllPhotos(state.showAllPhotos) },
+                            onClick = {
+                                showSelectedOnly = false
+                                vm.showAllPhotosMode()
+                            },
                             label = { Text("사진", style = MaterialTheme.typography.bodySmall) }
                         )
                     }
@@ -302,13 +316,16 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     item {
                         FilterChip(
                             selected = state.mediaFilter == MediaFilter.ALL,
-                            onClick = { vm.setMediaFilter(MediaFilter.ALL) },
-                            label = { Text("전체", style = MaterialTheme.typography.bodySmall) }
+                            onClick = {
+                                showSelectedOnly = false
+                                vm.showAllMediaMode()
+                            },
+                            label = { Text("전체 미디어", style = MaterialTheme.typography.bodySmall) }
                         )
                     }
                     item {
                         Text(
-                            text = if (state.showAllPhotos) "전체 ${visiblePhotos.size}장" else "그룹 ${visibleGroups.size}개",
+                            text = if (state.showAllPhotos) "${allViewTitle} ${visiblePhotos.size}개" else "그룹 ${visibleGroups.size}개",
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(start = 4.dp)
                         )
@@ -419,23 +436,56 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     item {
                         FilterChip(
                             selected = !state.showAllPhotos,
-                            onClick = { vm.setShowAllPhotos(false) },
+                            onClick = {
+                                showSelectedOnly = false
+                                vm.showGroupMode()
+                            },
                             label = { Text("중복·유사 그룹") }
                         )
                     }
                     item {
                         FilterChip(
-                            selected = state.showAllPhotos,
-                            onClick = { vm.setShowAllPhotos(true) },
+                            selected = state.showAllPhotos && state.mediaFilter == MediaFilter.PHOTOS,
+                            onClick = {
+                                showSelectedOnly = false
+                                vm.showAllPhotosMode()
+                            },
                             label = { Text("전체 사진") }
                         )
                     }
-                    items(GroupFilter.values().toList()) { filter ->
+                    item {
                         FilterChip(
-                            selected = state.groupFilter == filter,
-                            onClick = { vm.setGroupFilter(filter) },
-                            label = { Text(filter.label) }
+                            selected = state.showAllPhotos && state.mediaFilter == MediaFilter.ALL,
+                            onClick = {
+                                showSelectedOnly = false
+                                vm.showAllMediaMode()
+                            },
+                            label = { Text("전체 미디어") }
                         )
+                    }
+                    if (state.allPhotos.any { it.mediaKind == MediaKind.VIDEO }) {
+                        item {
+                            FilterChip(
+                                selected = state.showAllPhotos && state.mediaFilter == MediaFilter.VIDEOS,
+                                onClick = {
+                                    showSelectedOnly = false
+                                    vm.showAllVideosMode()
+                                },
+                                label = { Text("전체 동영상") }
+                            )
+                        }
+                    }
+                    if (!state.showAllPhotos) {
+                        items(GroupFilter.values().toList()) { filter ->
+                            FilterChip(
+                                selected = state.groupFilter == filter,
+                                onClick = {
+                                    showSelectedOnly = false
+                                    vm.setGroupFilter(filter)
+                                },
+                                label = { Text(filter.label) }
+                            )
+                        }
                     }
                 }
 
@@ -570,7 +620,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         TextButton(onClick = {
                             selected = if (state.showAllPhotos) visiblePhotos.toSet()
                             else visibleGroups.flatMap { it.items }.toSet()
-                        }) { Text("전체 선택") }
+                        }) { Text(if (hasActiveFilters) "보이는 항목 전체 선택" else "전체 선택") }
                     }
                     if (!state.showAllPhotos && visibleGroups.isNotEmpty()) {
                         item {
@@ -729,15 +779,24 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 ) {
                     item {
                         Text(
-                            if (showSelectedOnly) "선택한 사진 ${visiblePhotos.size}장" else "전체 사진 ${visiblePhotos.size}장",
+                            when {
+                                showSelectedOnly -> "선택한 항목 ${visiblePhotos.size}개"
+                                hasActiveFilters -> "${allViewTitle} ${visiblePhotos.size}개 · 필터 적용 중"
+                                else -> "${allViewTitle} ${visiblePhotos.size}개"
+                            },
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            "사진을 눌러 선택 · ⓘ 버튼으로 크게 보기",
+                            "항목을 눌러 선택 · ⓘ 버튼으로 크게 보기",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
+                        if (hasActiveFilters && !showSelectedOnly) {
+                            TextButton(onClick = { vm.clearFiltersForAllView() }) {
+                                Text("필터 모두 해제")
+                            }
+                        }
                     }
                     items(visiblePhotos.chunked(2), key = { row -> row.first().id }) { row ->
                         Row(
