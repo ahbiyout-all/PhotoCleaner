@@ -28,7 +28,7 @@
 - [ ] 저장공간 부족/권한 거부/취소/삭제 실패 UX 점검
 - [ ] 앱 삭제 시 앱 내부 데이터(휴지통/작업공간/캐시) 안내 강화
 - [ ] 크래시 리포팅/로그 수집 정책 결정
-- [ ] 오픈소스 라이선스 고지
+- [x] 오픈소스 라이선스 고지 (`THIRD_PARTY_NOTICES.md`)
 
 ## 현재 구현 메모
 - 권한: `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED` (Android 13+), `READ_EXTERNAL_STORAGE` (Android 12 이하)
