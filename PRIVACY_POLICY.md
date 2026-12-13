@@ -38,5 +38,11 @@ PhotoCleaner(이하 "앱")는 사용자의 기기 내 사진/동영상 정리(�
 - 개발자/문의처: (배포 전 실제 연락처 입력)
 - 개인정보처리방침 URL: (배포 전 실제 URL 입력)
 
+## 게시 안내 (Play Console 제출용)
+- 이 저장소의 `docs/privacy.html`이 게시용 페이지입니다.
+- GitHub 저장소 Settings > Pages 에서 Source를 `main` 브랜치 `/docs`로 설정하면 게시됩니다.
+- 예상 URL: `https://ahbiyout-all.github.io/PhotoCleaner/privacy.html`
+- 앱은 클라우드 자동 백업(allowBackup)을 사용하지 않습니다.
+
 ## 9. 변경
 정책이 변경되면 본 문서/게시 URL을 통해 안내합니다.

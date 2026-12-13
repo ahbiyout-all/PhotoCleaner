@@ -8,6 +8,7 @@
 - [ ] AAB(`bundleRelease`) 빌드 확인
 - [ ] `versionCode` / `versionName` 릴리스 정책 확정
 - [ ] 개인정보처리방침 URL 준비 (`PRIVACY_POLICY.md` 초안 기반)
+  - 게시본 준비됨: `docs/privacy.html` (GitHub Pages에서 `/docs` 활성화 후 URL 확정)
 - [ ] Play Console 데이터 보안(Data Safety) 작성
 - [ ] 사진/동영상 권한 사용 목적 설명(권한 선언/정책 준수)
 - [ ] 스토어 등록정보(앱 이름, 설명, 스크린샷, 아이콘, 연락처)

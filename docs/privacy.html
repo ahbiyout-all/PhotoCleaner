@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개인정보처리방침 - PhotoCleaner</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; margin: 2rem auto; max-width: 760px; padding: 0 1rem; line-height: 1.7; color: #17233b; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.12rem; margin-top: 1.8rem; }
+  ul { padding-left: 1.3rem; }
+</style>
+</head>
+<body>
+  <h1>개인정보처리방침 (PhotoCleaner)</h1>
+  <p>PhotoCleaner(이하 "앱")는 사용자의 기기 내 사진/동영상 정리(중복/유사/흐림 탐지), 휴지통 보관, 임시 작업공간 복사, GIF/MP4 생성 기능을 제공합니다.</p>
+
+  <h2>1. 개인정보 수집 여부</h2>
+  <p>앱은 회원가입을 요구하지 않으며, 사용자의 사진/동영상/파일을 개발자 서버로 업로드하지 않습니다. 광고 SDK 또는 분석 SDK를 포함하지 않습니다.</p>
+
+  <h2>2. 기기 내에서 처리되는 정보</h2>
+  <p>앱 기능 제공을 위해 아래 정보가 사용자 기기 내에서만 처리/저장됩니다.</p>
+  <ul>
+    <li>사진/동영상 메타데이터(이름, 크기, 날짜, 경로/URI, 해상도, 길이 등)</li>
+    <li>중복/유사/흐림 판정을 위한 해시/분석 결과(캐시)</li>
+    <li>사용자 설정(유사도 임계값, 휴지통 보관 기간, 제외 앨범 등)</li>
+    <li>삭제/휴지통 이동 기록(최근 로그)</li>
+    <li>휴지통/임시 작업공간용 복사본 및 인덱스(앱 내부 저장소)</li>
+  </ul>
+
+  <h2>3. 권한 사용 목적</h2>
+  <ul>
+    <li><code>READ_MEDIA_IMAGES</code> / <code>READ_MEDIA_VIDEO</code> / <code>READ_MEDIA_VISUAL_USER_SELECTED</code>: 사진/동영상 스캔 및 정리 기능 제공</li>
+    <li><code>READ_EXTERNAL_STORAGE</code>(Android 12 이하): 미디어 접근</li>
+  </ul>
+  <p>앱은 위치 권한(ACCESS_MEDIA_LOCATION)을 요청하지 않습니다.</p>
+
+  <h2>4. 데이터 보관 및 삭제</h2>
+  <ul>
+    <li>휴지통 항목은 설정된 보관 기간(기본 30일) 후 앱 내부 저장소에서 자동 삭제됩니다.</li>
+    <li>사용자는 앱 내에서 캐시/삭제 기록/작업공간/휴지통을 수동으로 비울 수 있습니다.</li>
+    <li>앱 삭제 시 앱 내부 저장소 데이터(캐시/설정/휴지통/작업공간 복사본)는 함께 삭제될 수 있습니다.</li>
+    <li>클라우드 자동 백업(Android Auto Backup)은 사용하지 않습니다.</li>
+    <li>사용자가 생성해 갤러리에 저장한 GIF/MP4는 앱 삭제와 별개로 남을 수 있습니다.</li>
+  </ul>
+
+  <h2>5. 제3자 제공/전송</h2>
+  <p>앱은 기본적으로 사용자 미디어를 외부 서버로 전송하지 않습니다. 단, 사용자가 "공유" 기능을 사용할 경우 선택한 앱/서비스로 사용자가 직접 콘텐츠를 공유하게 됩니다.</p>
+
+  <h2>6. 아동의 개인정보</h2>
+  <p>앱은 아동을 대상으로 개인정보를 수집하도록 설계되지 않았습니다.</p>
+
+  <h2>7. 변경</h2>
+  <p>정책이 변경되면 본 페이지를 통해 안내합니다.</p>
+</body>
+</html>
