@@ -184,6 +184,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
         state.sizeFilter != SizeFilter.ALL ||
         state.blurMode != BlurMode.ALL ||
         state.excludeScreenshots ||
+        state.screenshotsOnly ||
         state.bucket != null
     val allViewTitle = when (state.mediaFilter) {
         MediaFilter.PHOTOS -> "전체 사진"
@@ -504,6 +505,13 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             selected = state.excludeScreenshots,
                             onClick = { vm.setExcludeScreenshots(!state.excludeScreenshots) },
                             label = { Text("스크린샷 제외") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.screenshotsOnly,
+                            onClick = { vm.setScreenshotsOnly(!state.screenshotsOnly) },
+                            label = { Text("스크린샷만") }
                         )
                     }
                     item {

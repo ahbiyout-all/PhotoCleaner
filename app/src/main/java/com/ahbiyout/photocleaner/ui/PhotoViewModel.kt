@@ -88,6 +88,7 @@ class PhotoViewModel(
         val dateFilter: DateFilter = DateFilter.ALL,
         val sizeFilter: SizeFilter = SizeFilter.ALL,
         val excludeScreenshots: Boolean = false,
+        val screenshotsOnly: Boolean = false,
         val blurMode: BlurMode = BlurMode.ALL,
         val mediaFilter: MediaFilter = MediaFilter.ALL,
         val showAllPhotos: Boolean = false,
@@ -267,7 +268,17 @@ class PhotoViewModel(
     }
 
     fun setExcludeScreenshots(value: Boolean) {
-        _uiState.value = _uiState.value.copy(excludeScreenshots = value)
+        _uiState.value = _uiState.value.copy(
+            excludeScreenshots = value,
+            screenshotsOnly = if (value) false else _uiState.value.screenshotsOnly
+        )
+    }
+
+    fun setScreenshotsOnly(value: Boolean) {
+        _uiState.value = _uiState.value.copy(
+            screenshotsOnly = value,
+            excludeScreenshots = if (value) false else _uiState.value.excludeScreenshots
+        )
     }
 
     fun setShowAllPhotos(value: Boolean) {
@@ -282,6 +293,7 @@ class PhotoViewModel(
         val s = _uiState.value
         _uiState.value = s.copy(
             mediaFilter = value,
+            screenshotsOnly = if (value == MediaFilter.VIDEOS) false else s.screenshotsOnly,
             sort = if (value != MediaFilter.VIDEOS && s.sort == SortMode.DURATION_DESC) {
                 SortMode.DATE_DESC
             } else {
@@ -312,6 +324,7 @@ class PhotoViewModel(
         _uiState.value = _uiState.value.copy(
             showAllPhotos = true,
             mediaFilter = MediaFilter.VIDEOS,
+            screenshotsOnly = false,
             sort = SortMode.DURATION_DESC,
             blurMode = BlurMode.ALL
         )
@@ -329,6 +342,7 @@ class PhotoViewModel(
             dateFilter = DateFilter.ALL,
             sizeFilter = SizeFilter.ALL,
             excludeScreenshots = false,
+            screenshotsOnly = false,
             blurMode = BlurMode.ALL,
             bucket = null,
             message = "필터를 해제했습니다."
@@ -338,6 +352,7 @@ class PhotoViewModel(
     fun showVideoDuplicatesOnly() {
         _uiState.value = _uiState.value.copy(
             mediaFilter = MediaFilter.VIDEOS,
+            screenshotsOnly = false,
             showAllPhotos = false,
             groupFilter = GroupFilter.ALL
         )
@@ -346,6 +361,7 @@ class PhotoViewModel(
     fun enterVideoCleanupMode() {
         _uiState.value = _uiState.value.copy(
             mediaFilter = MediaFilter.VIDEOS,
+            screenshotsOnly = false,
             showAllPhotos = false,
             groupFilter = GroupFilter.ALL,
             sort = SortMode.DURATION_DESC,
@@ -478,6 +494,7 @@ class PhotoViewModel(
                 (state.bucket == null || photo.bucket == state.bucket) &&
                     matchesMedia(photo, state.mediaFilter) &&
                     (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
+                    (!state.screenshotsOnly || Grouping.isScreenshot(photo.name, photo.bucket)) &&
                     matchesBlur(photo, state.blurMode) &&
                     (photo.size >= state.sizeFilter.minBytes) &&
                     (cutoff == null || photo.dateTaken >= cutoff) &&
@@ -501,6 +518,7 @@ class PhotoViewModel(
                 matchesMedia(photo, state.mediaFilter) &&
                 (cutoff == null || photo.dateTaken >= cutoff) &&
                 (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
+                (!state.screenshotsOnly || Grouping.isScreenshot(photo.name, photo.bucket)) &&
                 matchesBlur(photo, state.blurMode) &&
                 (photo.size >= state.sizeFilter.minBytes) &&
                 (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
@@ -868,6 +886,7 @@ class PhotoViewModel(
             dateFilter = DateFilter.ALL,
             sizeFilter = SizeFilter.ALL,
             excludeScreenshots = false,
+            screenshotsOnly = false,
             blurMode = BlurMode.ALL,
             showAllPhotos = false,
             bucket = null,
