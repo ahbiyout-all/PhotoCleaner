@@ -63,11 +63,20 @@ jobs:
       - name: Build release AAB (unsigned unless signing secrets provided)
         run: gradle bundleRelease --no-daemon
 
+      - name: Prepare named APK files
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/PhotoCleaner-debug.apk
+          # 기존 다운로드 링크 호환용 별칭
+          cp app/build/outputs/apk/debug/app-debug.apk dist/app-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: photo-cleaner-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            dist/PhotoCleaner-debug.apk
+            dist/app-debug.apk
           if-no-files-found: error
 
       - name: Upload release AAB
@@ -86,4 +95,6 @@ jobs:
           body: |
             자동 빌드된 debug APK입니다.
             커밋: ${{ github.sha }}
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: |
+            dist/PhotoCleaner-debug.apk
+            dist/app-debug.apk
