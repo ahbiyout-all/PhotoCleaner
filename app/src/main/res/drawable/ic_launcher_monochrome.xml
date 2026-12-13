@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- front photo card outline -->
+    <path
+        android:pathData="M24.8,32.4h58.3a6.5,6.5 0 0 1 6.5,6.5v40.3a6.5,6.5 0 0 1 -6.5,6.5H24.8a6.5,6.5 0 0 1 -6.5,-6.5V38.9a6.5,6.5 0 0 1 6.5,-6.5z"
+        android:strokeColor="#000000"
+        android:strokeWidth="5.5" />
+    <!-- sun -->
+    <path
+        android:pathData="M32.4,43.2m-4.9,0a4.9,4.9 0 1 1 9.8,0a4.9,4.9 0 1 1 -9.8,0"
+        android:fillColor="#000000" />
+    <!-- mountains -->
+    <path
+        android:pathData="M28.1,72.3 L42.1,54.0 L51.8,63.7 L64.8,49.7 L81.0,66.9"
+        android:strokeColor="#000000"
+        android:strokeWidth="4.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- badge with transparent (cut-out) check -->
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M82.1,82.1m-10.8,0a10.8,10.8 0 1 1 21.6,0a10.8,10.8 0 1 1 -21.6,0 M73.8,81.2 L79.3,86.9 L88.9,75.2 L91.3,77.6 L80.0,90.6 L71.6,83.4 Z"
+        android:fillColor="#000000" />
+</vector>

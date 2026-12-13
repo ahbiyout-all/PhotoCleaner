@@ -1262,6 +1262,15 @@ fun PhotoScreen(vm: PhotoViewModel) {
     }
 
     if (showPrivacy) {
+        val versionText = remember {
+            try {
+                @Suppress("DEPRECATION")
+                val info = context.packageManager.getPackageInfo(context.packageName, 0)
+                "${info.versionName ?: "-"} (${info.longVersionCode})"
+            } catch (e: Exception) {
+                "-"
+            }
+        }
         AlertDialog(
             onDismissRequest = { showPrivacy = false },
             title = { Text("안내 (권한/저장)") },
@@ -1269,6 +1278,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 LazyColumn {
                     item {
                         Text(
+                            "앱 버전: $versionText\n패키지: ${context.packageName}\n\n" +
                             "• 이 앱은 사진/동영상 정리를 위해 미디어 읽기 권한을 사용합니다.\n" +
                             "• 기본적으로 사진/동영상을 외부 서버로 업로드하지 않습니다(기기 내 처리).\n" +
                             "• 스캔 캐시/설정/삭제 기록/휴지통·작업공간 인덱스는 앱 내부에 저장됩니다.\n" +

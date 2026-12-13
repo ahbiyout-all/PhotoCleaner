@@ -11,6 +11,7 @@
 - [ ] Play Console 데이터 보안(Data Safety) 작성
 - [ ] 사진/동영상 권한 사용 목적 설명(권한 선언/정책 준수)
 - [ ] 스토어 등록정보(앱 이름, 설명, 스크린샷, 아이콘, 연락처)
+  - 에셋 준비됨: `store-assets/icon-512.png`, `store-assets/feature-graphic.png` (1024x500)
 - [ ] 콘텐츠 등급 설문 완료
 - [ ] 실기기 테스트(Android 13/14 부분 접근 포함)
 
