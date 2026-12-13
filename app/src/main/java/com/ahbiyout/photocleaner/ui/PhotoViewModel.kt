@@ -430,7 +430,10 @@ class PhotoViewModel(
         return if (photo.mediaKind == MediaKind.VIDEO) {
             photo.durationMs.toDouble() * 1000.0 + photo.size.toDouble() + resolution
         } else {
-            photo.size.toDouble() + resolution * 0.001
+            // 크기(품질 프록시) + 해상도 + 선명도(흐림 점수)를 함께 고려.
+            // 비슷한 용량의 연속 촬영본에서는 흐린 사진보다 선명한 사진을 남기도록 한다.
+            val sharpness = if (photo.blurScore >= 0) photo.blurScore * 20.0 else 0.0
+            photo.size.toDouble() + resolution * 0.05 + sharpness
         }
     }
 

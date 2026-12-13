@@ -79,6 +79,16 @@ jobs:
             dist/app-debug.apk
           if-no-files-found: error
 
+      - name: Check native libraries (16 KB page-size readiness)
+        run: |
+          echo "APK size: $(stat -c%s app/build/outputs/apk/debug/app-debug.apk) bytes"
+          echo "Native libraries in debug APK:"
+          if unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E '\.so$'; then
+            echo "::warning::Native libraries found - verify 16 KB alignment (zipalign -P 16) before Play upload."
+          else
+            echo "none (pure Kotlin/Java - 16 KB page-size ready)"
+          fi
+
       - name: Upload release AAB
         uses: actions/upload-artifact@v4
         with:
