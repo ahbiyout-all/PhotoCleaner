@@ -839,6 +839,19 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                                 )
                                             }
                                         }
+                                        if (photo.mediaKind == MediaKind.IMAGE && photo.blurScore >= 0 && photo.blurScore < BLUR_THRESHOLD) {
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                                                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                                            ) {
+                                                Text(
+                                                    "흐림 %.0f".format(photo.blurScore),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onError,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                         if (checked) {
                                             Surface(
                                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
@@ -977,6 +990,19 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                         onCheckedChange = null,
                                         modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
                                     )
+                                    if (photo.mediaKind == MediaKind.IMAGE && photo.blurScore >= 0 && photo.blurScore < BLUR_THRESHOLD) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                                            modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
+                                        ) {
+                                            Text(
+                                                "흐림 %.0f".format(photo.blurScore),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onError,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
                                 }
                                 Text(photo.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                                 val meta = if (photo.mediaKind == MediaKind.VIDEO) {
