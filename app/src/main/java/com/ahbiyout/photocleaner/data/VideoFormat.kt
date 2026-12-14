@@ -1,0 +1,35 @@
+package com.ahbiyout.photocleaner.data
+
+enum class VideoFormatFilter(val label: String) {
+    ALL("형식 전체"),
+    MP4("MP4"),
+    THREE_GP("3GP"),
+    MKV("MKV"),
+    MOV("MOV"),
+    WEBM("WebM"),
+    AVI("AVI"),
+    TS("TS"),
+    WMV("WMV"),
+    OTHER("기타")
+}
+
+/** MIME 타입을 우선하고, 없으면 확장자로 동영상 컨테이너 형식을 판별합니다. (순수 함수: 테스트 가능) */
+fun detectVideoFormat(mimeType: String, fileName: String): VideoFormatFilter {
+    val mime = mimeType.lowercase()
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return when {
+        mime.contains("3gpp") || mime.contains("3gpp2") || ext == "3gp" || ext == "3g2" -> VideoFormatFilter.THREE_GP
+        mime.contains("matroska") || ext == "mkv" -> VideoFormatFilter.MKV
+        mime.contains("quicktime") || ext == "mov" || ext == "qt" -> VideoFormatFilter.MOV
+        mime.contains("webm") || ext == "webm" -> VideoFormatFilter.WEBM
+        mime.contains("x-msvideo") || mime == "video/avi" || ext == "avi" -> VideoFormatFilter.AVI
+        mime.contains("mp2t") || ext == "ts" || ext == "mts" || ext == "m2ts" -> VideoFormatFilter.TS
+        mime.contains("x-ms-wmv") || mime.contains("x-ms-asf") || ext == "wmv" || ext == "asf" -> VideoFormatFilter.WMV
+        mime.contains("mp4") || mime.contains("m4v") || ext == "mp4" || ext == "m4v" -> VideoFormatFilter.MP4
+        mime.startsWith("video/") || ext in setOf("mpg", "mpeg", "flv", "f4v", "ogv") -> VideoFormatFilter.OTHER
+        else -> VideoFormatFilter.OTHER
+    }
+}
+
+/** Photo의 MIME 타입/파일명으로 동영상 컨테이너 형식을 판별합니다. */
+fun videoFormatOf(photo: Photo): VideoFormatFilter = detectVideoFormat(photo.mimeType, photo.name)

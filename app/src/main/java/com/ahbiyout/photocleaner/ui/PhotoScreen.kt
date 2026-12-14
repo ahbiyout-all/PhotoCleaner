@@ -73,6 +73,8 @@ import com.ahbiyout.photocleaner.data.MediaKind
 import com.ahbiyout.photocleaner.data.Photo
 import com.ahbiyout.photocleaner.data.TrashEntry
 import com.ahbiyout.photocleaner.data.WorkspaceEntry
+import com.ahbiyout.photocleaner.data.VideoFormatFilter
+import com.ahbiyout.photocleaner.data.videoFormatOf
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date

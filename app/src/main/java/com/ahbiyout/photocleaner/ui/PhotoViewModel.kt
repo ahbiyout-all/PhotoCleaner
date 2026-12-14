@@ -17,6 +17,8 @@ import com.ahbiyout.photocleaner.data.TrashEntry
 import com.ahbiyout.photocleaner.data.TrashRepository
 import com.ahbiyout.photocleaner.data.WorkspaceEntry
 import com.ahbiyout.photocleaner.data.WorkspaceRepository
+import com.ahbiyout.photocleaner.data.VideoFormatFilter
+import com.ahbiyout.photocleaner.data.videoFormatOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -66,31 +68,7 @@ enum class MediaFilter(val label: String) {
     VIDEOS("동영상만")
 }
 
-enum class VideoFormatFilter(val label: String) {
-    ALL("형식 전체"),
-    MP4("MP4"),
-    THREE_GP("3GP"),
-    MKV("MKV"),
-    MOV("MOV"),
-    WEBM("WebM"),
-    AVI("AVI"),
-    OTHER("기타")
-}
 
-/** 파일 MIME 타입을 우선하고, 없으면 확장자로 동영상 컨테이너 형식을 판별합니다. */
-fun videoFormatOf(photo: Photo): VideoFormatFilter {
-    val mime = photo.mimeType.lowercase()
-    val ext = photo.name.substringAfterLast('.', "").lowercase()
-    return when {
-        mime.contains("3gpp") || mime.contains("3gpp2") || ext == "3gp" || ext == "3g2" -> VideoFormatFilter.THREE_GP
-        mime.contains("matroska") || ext == "mkv" -> VideoFormatFilter.MKV
-        mime.contains("quicktime") || ext == "mov" -> VideoFormatFilter.MOV
-        mime.contains("webm") || ext == "webm" -> VideoFormatFilter.WEBM
-        mime.contains("avi") || ext == "avi" -> VideoFormatFilter.AVI
-        mime.contains("mp4") || mime.contains("m4v") || ext == "mp4" || ext == "m4v" -> VideoFormatFilter.MP4
-        else -> VideoFormatFilter.OTHER
-    }
-}
 
 const val BLUR_THRESHOLD = 600.0
 
@@ -981,9 +959,13 @@ class PhotoViewModel(
             appendLine("생성 시각: $now")
             appendLine()
             appendLine("[스캔]")
-            appendLine("전체 사진: ${s.allPhotos.size}")
+            val videos = s.allPhotos.filter { it.mediaKind == MediaKind.VIDEO }
+            val formatSummary = videos.groupingBy { videoFormatOf(it).label }.eachCount()
+                .entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value}" }
+            appendLine("전체 미디어: ${s.allPhotos.size} (사진 ${s.allPhotos.size - videos.size}, 동영상 ${videos.size})")
             appendLine("보이는 그룹: ${groups.size}")
             appendLine("예상 절약 용량: ${formatBytes(reclaimable)}")
+            if (formatSummary.isNotEmpty()) appendLine("동영상 형식: $formatSummary")
             appendLine("유사도 임계값: ${s.similarityThreshold}")
             appendLine("휴지통 보관 기간: ${s.trashRetentionDays}일")
             appendLine("제외 앨범: ${if (s.excludedBuckets.isEmpty()) "(없음)" else s.excludedBuckets.joinToString()}")
