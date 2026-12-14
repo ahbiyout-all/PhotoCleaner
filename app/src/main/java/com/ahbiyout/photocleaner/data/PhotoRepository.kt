@@ -58,10 +58,9 @@ class PhotoRepository(
         val reusedFlags = BooleanArray(total)
         val done = AtomicInteger(0)
         val workers = Dispatchers.IO.limitedParallelism(4)
-        onStage(
-            if (includeVideos) "해시 분석 중… (사진 ${images.size}장, 동영상 ${videos.size}개)"
-            else "썸네일 해시 분석 중…"
-        )
+        val stagePrefix = if (includeVideos) "해시 분석 중…" else "썸네일 해시 분석 중…"
+        val stageSuffix = if (includeVideos) " (사진 ${images.size}장, 동영상 ${videos.size}개)" else ""
+        onStage("$stagePrefix$stageSuffix")
 
         coroutineScope {
             photos.indices.chunked(64).forEach { chunk ->
@@ -104,7 +103,11 @@ class PhotoRepository(
                                 )
                             }
                         }
-                        onProgress(done.incrementAndGet(), total)
+                        val finished = done.incrementAndGet()
+                        onProgress(finished, total)
+                        if (finished % 25 == 0 || finished == total) {
+                            onStage("$stagePrefix $finished/$total$stageSuffix")
+                        }
                     }
                 }.awaitAll()
             }
@@ -118,7 +121,9 @@ class PhotoRepository(
             .flatten()
             .filter { index -> entries[index]?.sha256.isNullOrEmpty() }
 
-        onStage(if (includeVideos) "전체 해시 확인 중… (동영상 포함)" else "전체 해시 확인 중…")
+        val fullPrefix = if (includeVideos) "전체 해시 확인 중… (동영상 포함)" else "전체 해시 확인 중…"
+        onStage(fullPrefix)
+        val fullDone = AtomicInteger(0)
         if (candidatesForFullHash.isNotEmpty()) {
             coroutineScope {
                 candidatesForFullHash.chunked(64).forEach { chunk ->
@@ -129,6 +134,10 @@ class PhotoRepository(
                             entries[index] = entry.copy(
                                 sha256 = HashUtil.sha256(resolver, photos[index].uri)
                             )
+                            val finished = fullDone.incrementAndGet()
+                            if (finished % 10 == 0 || finished == candidatesForFullHash.size) {
+                                onStage("$fullPrefix $finished/${candidatesForFullHash.size}")
+                            }
                         }
                     }.awaitAll()
                 }
