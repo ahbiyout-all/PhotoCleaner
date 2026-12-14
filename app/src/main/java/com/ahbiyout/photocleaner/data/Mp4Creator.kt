@@ -62,17 +62,19 @@ class Mp4Creator(private val context: Context) {
 
         try {
             muxer = destination.createMuxer()
+            val choice = chooseEncoder()
             val format = MediaFormat.createVideoFormat(
-                MediaFormat.MIMETYPE_VIDEO_AVC,
+                choice.mime,
                 frameWidth,
                 frameHeight
             ).apply {
-                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar)
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, choice.colorFormat)
                 setInteger(MediaFormat.KEY_BIT_RATE, BIT_RATE)
                 setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
-            encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            encoder = MediaCodec.createEncoderByType(choice.mime)
+            android.util.Log.i("Mp4Creator", "encoder=${choice.mime} colorFormat=${choice.colorFormat}")
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             encoder.start()
 
@@ -145,7 +147,9 @@ class Mp4Creator(private val context: Context) {
                                 try {
                                     val yuv = bitmapToYuv420(frame)
                                     val size = fillInputBuffer(
-                                        inputBuffer, yuv, frameWidth, frameHeight, stride, sliceHeight
+                                        inputBuffer, yuv, frameWidth, frameHeight, stride, sliceHeight,
+                                        semiPlanar = choice.colorFormat ==
+                                            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar
                                     )
                                     encoder.queueInputBuffer(inIndex, 0, size, ptsUs, 0)
                                 } finally {
@@ -251,7 +255,8 @@ class Mp4Creator(private val context: Context) {
         width: Int,
         height: Int,
         stride: Int,
-        sliceHeight: Int
+        sliceHeight: Int,
+        semiPlanar: Boolean
     ): Int {
         buffer.clear()
         val ySize = stride * sliceHeight
@@ -261,17 +266,68 @@ class Mp4Creator(private val context: Context) {
             buffer.position(y * stride)
             buffer.put(yuv, y * width, width)
         }
+        val uOffset = width * height
+        val vOffset = width * height + width * height / 4
+        if (semiPlanar) {
+            // NV12: U,V 샘플을 한 행에 교차 배치 (행 바이트 수 = stride)
+            for (cy in 0 until height / 2) {
+                buffer.position(ySize + cy * stride)
+                for (cx in 0 until width / 2) {
+                    buffer.put(yuv[uOffset + cy * (width / 2) + cx])
+                    buffer.put(yuv[vOffset + cy * (width / 2) + cx])
+                }
+            }
+            return ySize + stride * (sliceHeight / 2)
+        }
         var offset = ySize
         for (cy in 0 until height / 2) {
             buffer.position(offset + cy * chromaStride)
-            buffer.put(yuv, width * height + cy * (width / 2), width / 2)
+            buffer.put(yuv, uOffset + cy * (width / 2), width / 2)
         }
         offset += uvSize
         for (cy in 0 until height / 2) {
             buffer.position(offset + cy * chromaStride)
-            buffer.put(yuv, width * height + width * height / 4 + cy * (width / 2), width / 2)
+            buffer.put(yuv, vOffset + cy * (width / 2), width / 2)
         }
         return ySize + 2 * uvSize
+    }
+
+    private data class EncoderChoice(val mime: String, val colorFormat: Int)
+
+    /**
+     * 기기마다 지원하는 인코더/컬러 포맷이 달라서(AVC/HEVC/MPEG-4, Planar/SemiPlanar),
+     * 사용 가능한 조합을 순서대로 탐색합니다.
+     */
+    private fun chooseEncoder(): EncoderChoice {
+        val candidates = listOf(
+            MediaFormat.MIMETYPE_VIDEO_AVC,
+            MediaFormat.MIMETYPE_VIDEO_HEVC,
+            MediaFormat.MIMETYPE_VIDEO_MPEG4
+        )
+        for (mime in candidates) {
+            try {
+                val codec = MediaCodec.createEncoderByType(mime)
+                try {
+                    val caps = codec.codecInfo.getCapabilitiesForType(mime)
+                    val color = when {
+                        caps.colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar) ->
+                            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
+                        caps.colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar) ->
+                            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar
+                        else -> -1
+                    }
+                    if (color != -1) return EncoderChoice(mime, color)
+                } finally {
+                    codec.release()
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("Mp4Creator", "encoder unavailable: $mime", e)
+            }
+        }
+        return EncoderChoice(
+            MediaFormat.MIMETYPE_VIDEO_AVC,
+            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
+        )
     }
 
     private fun decodeSampled(uri: Uri, maxDimension: Int): Bitmap? {
