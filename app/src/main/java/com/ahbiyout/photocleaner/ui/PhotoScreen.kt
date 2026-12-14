@@ -666,6 +666,13 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                 selected = selected + pool.filter { it.mediaKind == MediaKind.VIDEO && videoFormatOf(it) == state.videoFormatFilter }.toSet()
                             }) { Text("${state.videoFormatFilter.label}만 선택") }
                         }
+                        item {
+                            TextButton(onClick = {
+                                val pool = if (state.showAllPhotos) visiblePhotos else visibleGroups.flatMap { it.items }
+                                val fmtSet = pool.filter { it.mediaKind == MediaKind.VIDEO && videoFormatOf(it) == state.videoFormatFilter }.toSet()
+                                selected = selected - fmtSet
+                            }) { Text("${state.videoFormatFilter.label} 해제") }
+                        }
                     }
                     if (!state.showAllPhotos && visibleGroups.isNotEmpty()) {
                         item {
