@@ -1004,9 +1004,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
             title = { Text("형식별 선택") },
             text = {
                 LazyColumn {
-                    items(available.size) { idx ->
-                        val fmt = available[idx].first
-                        val formatItems = available[idx].second
+                    items(available, key = { it.first.name }) { pair ->
+                        val fmt = pair.first
+                        val formatItems = pair.second
                         val fmtSet = formatItems.toSet()
                         val selectedCount = formatItems.count { it in selected }
                         Row(
