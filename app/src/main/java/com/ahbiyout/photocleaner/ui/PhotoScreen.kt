@@ -659,6 +659,14 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             else visibleGroups.flatMap { it.items }.toSet()
                         }) { Text(if (hasActiveFilters) "보이는 항목 전체 선택" else "전체 선택") }
                     }
+                    if (state.videoFormatFilter != VideoFormatFilter.ALL) {
+                        item {
+                            TextButton(onClick = {
+                                val pool = if (state.showAllPhotos) visiblePhotos else visibleGroups.flatMap { it.items }
+                                selected = selected + pool.filter { it.mediaKind == MediaKind.VIDEO && videoFormatOf(it) == state.videoFormatFilter }.toSet()
+                            }) { Text("${state.videoFormatFilter.label}만 선택") }
+                        }
+                    }
                     if (!state.showAllPhotos && visibleGroups.isNotEmpty()) {
                         item {
                             TextButton(onClick = { selected = selected + vm.recommendedToDeleteForVisibleGroups() }) {
