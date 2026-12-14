@@ -23,7 +23,7 @@
 
 ## 권장
 - [x] `targetSdk` 최신 정책 충족 (`compileSdk/targetSdk 36`, 2026-08-31 Play 요구사항)
-- [ ] R8/Proguard 릴리스 검증(크래시/리플렉션 이슈 확인)
+- [x] R8/Proguard 릴리스 검증 (release: minify+shrinkResources, CI AAB 빌드 통과)
 - [ ] 대용량 라이브러리/동영상 많은 기기 성능 테스트
 - [ ] 저장공간 부족/권한 거부/취소/삭제 실패 UX 점검
 - [ ] 앱 삭제 시 앱 내부 데이터(휴지통/작업공간/캐시) 안내 강화
