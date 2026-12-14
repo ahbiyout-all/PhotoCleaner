@@ -1005,11 +1005,26 @@ fun PhotoScreen(vm: PhotoViewModel) {
             text = {
                 LazyColumn {
                     items(available, key = { it.first.name }) { (fmt, formatItems) ->
-                        TextButton(onClick = {
-                            selected = selected + formatItems.toSet()
-                            showFormatPick = false
-                        }) {
-                            Text("${fmt.label} ${formatItems.size}개 선택")
+                        val fmtSet = formatItems.toSet()
+                        val selectedCount = formatItems.count { it in selected }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${fmt.label} ${formatItems.size}개",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            TextButton(onClick = { selected = selected + fmtSet }) { Text("선택") }
+                            TextButton(onClick = { selected = selected - fmtSet }) { Text("해제") }
+                        }
+                        if (selectedCount > 0 && selectedCount < formatItems.size) {
+                            Text(
+                                "현재 $selectedCount개 선택됨",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                     if (available.isEmpty()) {
