@@ -185,6 +185,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
         state.blurMode != BlurMode.ALL ||
         state.excludeScreenshots ||
         state.screenshotsOnly ||
+        state.videoFormatFilter != VideoFormatFilter.ALL ||
         state.bucket != null
     val allViewTitle = when (state.mediaFilter) {
         MediaFilter.PHOTOS -> "전체 사진"
@@ -548,6 +549,34 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             onClick = { showSelectedOnly = !showSelectedOnly },
                             label = { Text("선택한 것만") }
                         )
+                    }
+                }
+
+                if (state.allPhotos.any { it.mediaKind == MediaKind.VIDEO }) {
+                    val formatCounts = state.allPhotos
+                        .filter { it.mediaKind == MediaKind.VIDEO }
+                        .groupingBy { videoFormatOf(it) }
+                        .eachCount()
+                    LazyRow(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        item { Text("형식", style = MaterialTheme.typography.labelLarge) }
+                        items(VideoFormatFilter.values().toList()) { format ->
+                            val count = if (format == VideoFormatFilter.ALL) {
+                                formatCounts.values.sum()
+                            } else {
+                                formatCounts[format] ?: 0
+                            }
+                            if (format == VideoFormatFilter.ALL || count > 0) {
+                                FilterChip(
+                                    selected = state.videoFormatFilter == format,
+                                    onClick = { vm.setVideoFormatFilter(format) },
+                                    label = { Text("${format.label} $count") }
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -1756,6 +1785,12 @@ private fun PhotoPreviewDialog(
                 val kindLabel = if (photo.mediaKind == MediaKind.VIDEO) "동영상" else "사진"
                 val duration = if (photo.mediaKind == MediaKind.VIDEO && photo.durationMs > 0) " · ${formatDuration(photo.durationMs)}" else ""
                 Text("종류: $kindLabel$duration", style = MaterialTheme.typography.bodySmall)
+                if (photo.mediaKind == MediaKind.VIDEO) {
+                    Text(
+                        "형식: ${videoFormatOf(photo).label} (${photo.mimeType.ifBlank { "알 수 없음" }})",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 Text("크기: ${formatSize(photo.size)} · ${photo.width}x${photo.height}", style = MaterialTheme.typography.bodySmall)
                 exif.camera?.let { Text("카메라: $it", style = MaterialTheme.typography.bodySmall) }
                 exif.dateTime?.let { Text("촬영: $it", style = MaterialTheme.typography.bodySmall) }

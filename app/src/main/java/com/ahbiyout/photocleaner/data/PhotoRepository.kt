@@ -249,7 +249,8 @@ class PhotoRepository(
             MediaStore.Images.Media.DATE_TAKEN,
             MediaStore.Images.Media.WIDTH,
             MediaStore.Images.Media.HEIGHT,
-            MediaStore.Images.Media.BUCKET_DISPLAY_NAME
+            MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.Images.Media.MIME_TYPE
         )
         val result = mutableListOf<Photo>()
         val seenIds = mutableSetOf<Long>()
@@ -283,6 +284,7 @@ class PhotoRepository(
                 val widthCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.WIDTH)
                 val heightCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
                 val bucketCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.MIME_TYPE)
 
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idCol)
@@ -302,7 +304,8 @@ class PhotoRepository(
                             dateTaken = cursor.getLong(takenCol),
                             width = cursor.getInt(widthCol),
                             height = cursor.getInt(heightCol),
-                            bucket = cursor.getString(bucketCol)
+                            bucket = cursor.getString(bucketCol),
+                            mimeType = cursor.getString(mimeCol) ?: ""
                         )
                     )
                     addedInPage++

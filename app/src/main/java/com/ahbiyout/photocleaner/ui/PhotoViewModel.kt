@@ -66,6 +66,32 @@ enum class MediaFilter(val label: String) {
     VIDEOS("동영상만")
 }
 
+enum class VideoFormatFilter(val label: String) {
+    ALL("형식 전체"),
+    MP4("MP4"),
+    THREE_GP("3GP"),
+    MKV("MKV"),
+    MOV("MOV"),
+    WEBM("WebM"),
+    AVI("AVI"),
+    OTHER("기타")
+}
+
+/** 파일 MIME 타입을 우선하고, 없으면 확장자로 동영상 컨테이너 형식을 판별합니다. */
+fun videoFormatOf(photo: Photo): VideoFormatFilter {
+    val mime = photo.mimeType.lowercase()
+    val ext = photo.name.substringAfterLast('.', "").lowercase()
+    return when {
+        mime.contains("3gpp") || mime.contains("3gpp2") || ext == "3gp" || ext == "3g2" -> VideoFormatFilter.THREE_GP
+        mime.contains("matroska") || ext == "mkv" -> VideoFormatFilter.MKV
+        mime.contains("quicktime") || ext == "mov" -> VideoFormatFilter.MOV
+        mime.contains("webm") || ext == "webm" -> VideoFormatFilter.WEBM
+        mime.contains("avi") || ext == "avi" -> VideoFormatFilter.AVI
+        mime.contains("mp4") || mime.contains("m4v") || ext == "mp4" || ext == "m4v" -> VideoFormatFilter.MP4
+        else -> VideoFormatFilter.OTHER
+    }
+}
+
 const val BLUR_THRESHOLD = 600.0
 
 class PhotoViewModel(
@@ -89,6 +115,7 @@ class PhotoViewModel(
         val sizeFilter: SizeFilter = SizeFilter.ALL,
         val excludeScreenshots: Boolean = false,
         val screenshotsOnly: Boolean = false,
+        val videoFormatFilter: VideoFormatFilter = VideoFormatFilter.ALL,
         val blurMode: BlurMode = BlurMode.ALL,
         val mediaFilter: MediaFilter = MediaFilter.ALL,
         val showAllPhotos: Boolean = false,
@@ -343,6 +370,7 @@ class PhotoViewModel(
             sizeFilter = SizeFilter.ALL,
             excludeScreenshots = false,
             screenshotsOnly = false,
+            videoFormatFilter = VideoFormatFilter.ALL,
             blurMode = BlurMode.ALL,
             bucket = null,
             message = "필터를 해제했습니다."
@@ -378,6 +406,10 @@ class PhotoViewModel(
                 else "동영상 포함 스캔이 꺼졌습니다. 다시 스캔하면 사진만 표시됩니다."
             )
         }
+    }
+
+    fun setVideoFormatFilter(value: VideoFormatFilter) {
+        _uiState.value = _uiState.value.copy(videoFormatFilter = value)
     }
 
     fun setSizeFilter(value: SizeFilter) {
@@ -495,10 +527,11 @@ class PhotoViewModel(
                     matchesMedia(photo, state.mediaFilter) &&
                     (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
                     (!state.screenshotsOnly || Grouping.isScreenshot(photo.name, photo.bucket)) &&
+                    matchesVideoFormat(photo, state.videoFormatFilter) &&
                     matchesBlur(photo, state.blurMode) &&
                     (photo.size >= state.sizeFilter.minBytes) &&
                     (cutoff == null || photo.dateTaken >= cutoff) &&
-                    (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
+                    matchesQuery(photo, query)
             }
             val minSize = if (state.blurMode == BlurMode.BLURRY_ONLY) 1 else 2
             if (items.size < minSize) return@mapNotNull null
@@ -519,9 +552,10 @@ class PhotoViewModel(
                 (cutoff == null || photo.dateTaken >= cutoff) &&
                 (!state.excludeScreenshots || !Grouping.isScreenshot(photo.name, photo.bucket)) &&
                 (!state.screenshotsOnly || Grouping.isScreenshot(photo.name, photo.bucket)) &&
+                matchesVideoFormat(photo, state.videoFormatFilter) &&
                 matchesBlur(photo, state.blurMode) &&
                 (photo.size >= state.sizeFilter.minBytes) &&
-                (query.isEmpty() || photo.name.contains(query, ignoreCase = true))
+                matchesQuery(photo, query)
         }
         if (state.blurMode == BlurMode.BLURRY_ONLY) {
             return filtered.sortedBy { it.blurScore }
@@ -532,6 +566,19 @@ class PhotoViewModel(
             SortMode.DURATION_DESC -> filtered.sortedByDescending { it.durationMs }
             SortMode.NAME_ASC -> filtered.sortedBy { it.name.lowercase() }
         }
+    }
+
+    private fun matchesQuery(photo: Photo, query: String): Boolean {
+        if (query.isEmpty()) return true
+        if (photo.name.contains(query, ignoreCase = true)) return true
+        if (photo.mimeType.contains(query, ignoreCase = true)) return true
+        val label = if (photo.mediaKind == MediaKind.VIDEO) videoFormatOf(photo).label else "사진"
+        return label.contains(query, ignoreCase = true)
+    }
+
+    private fun matchesVideoFormat(photo: Photo, filter: VideoFormatFilter): Boolean = when (filter) {
+        VideoFormatFilter.ALL -> true
+        else -> photo.mediaKind == MediaKind.VIDEO && videoFormatOf(photo) == filter
     }
 
     private fun matchesBlur(photo: Photo, mode: BlurMode): Boolean = when (mode) {
@@ -887,6 +934,7 @@ class PhotoViewModel(
             sizeFilter = SizeFilter.ALL,
             excludeScreenshots = false,
             screenshotsOnly = false,
+            videoFormatFilter = VideoFormatFilter.ALL,
             blurMode = BlurMode.ALL,
             showAllPhotos = false,
             bucket = null,
@@ -966,13 +1014,14 @@ class PhotoViewModel(
         val s = _uiState.value
         val groups = visibleGroups(s)
         return buildString {
-            appendLine("group_index,type,item_count,media_kind,item_name,size_bytes,blur_score,date_taken,duration_ms,bucket")
+            appendLine("group_index,type,item_count,media_kind,item_name,size_bytes,blur_score,date_taken,duration_ms,bucket,mime_type")
             groups.forEachIndexed { index, group ->
                 val type = if (group.isExact) "exact" else "similar"
                 group.items.forEach { p ->
                     val name = p.name.replace("\"", "\"\"")
                     val bucket = (p.bucket ?: "").replace("\"", "\"\"")
-                    appendLine("${index + 1},$type,${group.items.size},${p.mediaKind.name.lowercase()},\"$name\",${p.size},${p.blurScore},${p.dateTaken},${p.durationMs},\"$bucket\"")
+                    val mime = p.mimeType.replace("\"", "\"\"")
+                    appendLine("${index + 1},$type,${group.items.size},${p.mediaKind.name.lowercase()},\"$name\",${p.size},${p.blurScore},${p.dateTaken},${p.durationMs},\"$bucket\",\"$mime\"")
                 }
             }
         }
