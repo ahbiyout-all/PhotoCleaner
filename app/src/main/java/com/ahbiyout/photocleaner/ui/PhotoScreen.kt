@@ -1004,7 +1004,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
             title = { Text("형식별 선택") },
             text = {
                 LazyColumn {
-                    items(available, key = { it.first.name }) { (fmt, formatItems) ->
+                    items(available.size) { idx ->
+                        val fmt = available[idx].first
+                        val formatItems = available[idx].second
                         val fmtSet = formatItems.toSet()
                         val selectedCount = formatItems.count { it in selected }
                         Row(
@@ -1021,7 +1023,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         }
                         if (selectedCount > 0 && selectedCount < formatItems.size) {
                             Text(
-                                "현재 $selectedCount개 선택됨",
+                                "  현재 $selectedCount개 선택됨",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
