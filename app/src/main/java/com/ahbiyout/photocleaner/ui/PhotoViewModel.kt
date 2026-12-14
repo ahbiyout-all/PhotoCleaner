@@ -299,6 +299,7 @@ class PhotoViewModel(
         _uiState.value = s.copy(
             mediaFilter = value,
             screenshotsOnly = if (value == MediaFilter.VIDEOS) false else s.screenshotsOnly,
+            videoFormatFilter = if (value == MediaFilter.PHOTOS) VideoFormatFilter.ALL else s.videoFormatFilter,
             sort = if (value != MediaFilter.VIDEOS && s.sort == SortMode.DURATION_DESC) {
                 SortMode.DATE_DESC
             } else {
@@ -387,7 +388,16 @@ class PhotoViewModel(
     }
 
     fun setVideoFormatFilter(value: VideoFormatFilter) {
-        _uiState.value = _uiState.value.copy(videoFormatFilter = value)
+        val s = _uiState.value
+        _uiState.value = s.copy(
+            videoFormatFilter = value,
+            // 특정 형식 선택 시 사진만 모드와 충돌하지 않게 동영상 보기로 맞춤
+            mediaFilter = if (value != VideoFormatFilter.ALL && s.mediaFilter == MediaFilter.PHOTOS) {
+                MediaFilter.VIDEOS
+            } else {
+                s.mediaFilter
+            }
+        )
     }
 
     fun setSizeFilter(value: SizeFilter) {

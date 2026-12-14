@@ -863,7 +863,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                                 modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                                             ) {
                                                 Text(
-                                                    "동영상 ${formatDuration(photo.durationMs)}",
+                                                    "${videoFormatOf(photo).label} ${formatDuration(photo.durationMs)}",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onPrimary,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1037,7 +1037,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                 }
                                 Text(photo.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                                 val meta = if (photo.mediaKind == MediaKind.VIDEO) {
-                                    "${formatSize(photo.size)} · ${formatDuration(photo.durationMs)}"
+                                    "${videoFormatOf(photo).label} · ${formatSize(photo.size)} · ${formatDuration(photo.durationMs)}"
                                 } else {
                                     formatSize(photo.size)
                                 }
@@ -1666,8 +1666,9 @@ private fun GroupCard(
                                     color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
                                     modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
                                 ) {
+                                    val fmt = videoFormatOf(photo).label
                                     Text(
-                                        formatDuration(photo.durationMs).ifEmpty { "동영상" },
+                                        if (photo.durationMs > 0) "$fmt ${formatDuration(photo.durationMs)}" else fmt,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
