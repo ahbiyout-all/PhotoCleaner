@@ -162,6 +162,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     var showReset by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
     var showReview by remember { mutableStateOf(false) }
+    var showFormatPick by remember { mutableStateOf(false) }
     var reviewGroupIndex by remember { mutableStateOf(0) }
     var bucketExpanded by remember { mutableStateOf(false) }
     var sequenceChoices by remember { mutableStateOf<List<List<Photo>>>(emptyList()) }
@@ -678,6 +679,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             }
                         }
                         item {
+                            TextButton(onClick = { showFormatPick = true }) { Text("형식별 선택") }
+                        }
+                        item {
                             TextButton(onClick = { showSelectedOnly = false; vm.enterVideoCleanupMode() }) {
                                 Text("동영상 정리 모드")
                             }
@@ -984,6 +988,34 @@ fun PhotoScreen(vm: PhotoViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text("취소") }
+            }
+        )
+    }
+
+    if (showFormatPick) {
+        val visiblePool = if (state.showAllPhotos) visiblePhotos else visibleGroups.flatMap { it.items }
+        val available = VideoFormatFilter.values()
+            .filter { it != VideoFormatFilter.ALL }
+            .map { fmt -> fmt to visiblePool.filter { p -> p.mediaKind == MediaKind.VIDEO && videoFormatOf(p) == fmt } }
+            .filter { it.second.isNotEmpty() }
+        AlertDialog(
+            onDismissRequest = { showFormatPick = false },
+            confirmButton = { TextButton(onClick = { showFormatPick = false }) { Text("닫기") } },
+            title = { Text("형식별 선택") },
+            text = {
+                LazyColumn {
+                    items(available, key = { it.first.name }) { (fmt, formatItems) ->
+                        TextButton(onClick = {
+                            selected = selected + formatItems.toSet()
+                            showFormatPick = false
+                        }) {
+                            Text("${fmt.label} ${formatItems.size}개 선택")
+                        }
+                    }
+                    if (available.isEmpty()) {
+                        item { Text("선택할 동영상이 없습니다.") }
+                    }
+                }
             }
         )
     }
