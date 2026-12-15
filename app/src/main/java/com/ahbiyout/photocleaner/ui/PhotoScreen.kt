@@ -266,7 +266,12 @@ fun PhotoScreen(vm: PhotoViewModel) {
                     }
                     OutlinedButton(
                         onClick = {
-                            val found = Grouping.findSequences(visiblePhotos, { it.dateTaken }, { it.dHash })
+                            // 연속 촬영은 사진만 대상으로 합니다 (동영상은 프레임 해시라 오탐 가능).
+                            val found = Grouping.findSequences(
+                                visiblePhotos.filter { it.mediaKind == MediaKind.IMAGE },
+                                { it.dateTaken },
+                                { it.dHash }
+                            )
                             if (found.isEmpty()) {
                                 Toast.makeText(context, "연속 촬영 묶음을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
                             } else {
