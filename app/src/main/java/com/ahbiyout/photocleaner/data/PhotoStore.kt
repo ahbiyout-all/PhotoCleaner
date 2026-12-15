@@ -47,7 +47,7 @@ class PhotoStore(context: Context) {
 
     val deleteLog: Flow<List<DeleteRecord>> = dataStore.data.map { prefs ->
         (prefs[LOG_KEY] ?: emptySet())
-            .mapNotNull(::decodeLog)
+            .mapNotNull(CacheCodec::decodeLog)
             .sortedByDescending { it.time }
     }
 
@@ -68,7 +68,7 @@ class PhotoStore(context: Context) {
         // 해시 알고리즘(동영상 다중 프레임 등)이 바뀌면 이전 캐시는 한 번 버립니다.
         if ((prefs[CACHE_VERSION_KEY] ?: 0) != CACHE_VERSION) return emptyMap()
         return (prefs[CACHE_KEY] ?: emptySet())
-            .mapNotNull(::decodeCache)
+            .mapNotNull(CacheCodec::decodeCache)
             .associate { (id, entry) -> id to entry }
     }
 
@@ -76,7 +76,7 @@ class PhotoStore(context: Context) {
         dataStore.edit { prefs ->
             prefs[CACHE_KEY] = entries.entries
                 .take(MAX_CACHE)
-                .map { (id, entry) -> encodeCache(id, entry) }
+                .map { (id, entry) -> CacheCodec.encodeCache(id, entry) }
                 .toSet()
             prefs[CACHE_VERSION_KEY] = CACHE_VERSION
         }
@@ -86,7 +86,7 @@ class PhotoStore(context: Context) {
         if (records.isEmpty()) return
         dataStore.edit { prefs ->
             val current = prefs[LOG_KEY]?.toMutableList() ?: mutableListOf()
-            current.addAll(0, records.map(::encodeLog))
+            current.addAll(0, records.map(CacheCodec::encodeLog))
             prefs[LOG_KEY] = current.take(MAX_LOG).toSet()
         }
     }
@@ -132,106 +132,5 @@ class PhotoStore(context: Context) {
         private const val CACHE_VERSION = 2
         private const val MAX_CACHE = 200_000
         private const val MAX_LOG = 100
-    }
-}
-
-private fun encode(vararg parts: String?): String = parts.joinToString(PhotoStoreSEP.toString()) { value ->
-    (value ?: "")
-        .replace("\\", "\\\\")
-        .replace(PhotoStoreSEP.toString(), "\\s")
-}
-
-private const val PhotoStoreSEP = '\u001f'
-
-private fun decode(raw: String): List<String> {
-    val result = mutableListOf<String>()
-    val current = StringBuilder()
-    var escaped = false
-    for (ch in raw) {
-        when {
-            escaped -> {
-                current.append(if (ch == 's') PhotoStoreSEP else ch)
-                escaped = false
-            }
-            ch == '\\' -> escaped = true
-            ch == PhotoStoreSEP -> {
-                result += current.toString()
-                current.clear()
-            }
-            else -> current.append(ch)
-        }
-    }
-    result += current.toString()
-    return result
-}
-
-private fun encodeCache(id: String, entry: CacheEntry): String = encode(
-    id,
-    entry.size.toString(),
-    entry.dateModified.toString(),
-    entry.sha256,
-    entry.dHash.toString(),
-    entry.exif.camera,
-    entry.exif.dateTime,
-    entry.exif.latitude?.toString(),
-    entry.exif.longitude?.toString(),
-    entry.exif.iso,
-    entry.exif.aperture,
-    entry.exif.exposure,
-    entry.partialHash,
-    entry.blurScore.toString(),
-    entry.dHash2.toString(),
-    entry.dHash3.toString()
-)
-
-private fun decodeCache(raw: String): Pair<String, CacheEntry>? {
-    val p = decode(raw)
-    if (p.size < 12) return null
-    return try {
-        val exif = ExifInfo(
-            camera = p[5].ifBlank { null },
-            dateTime = p[6].ifBlank { null },
-            latitude = p[7].ifBlank { null }?.toDoubleOrNull(),
-            longitude = p[8].ifBlank { null }?.toDoubleOrNull(),
-            iso = p[9].ifBlank { null },
-            aperture = p[10].ifBlank { null },
-            exposure = p[11].ifBlank { null }
-        )
-        val key = if (p[0].contains(":")) p[0] else "IMAGE:${p[0]}"
-        key to CacheEntry(
-            size = p[1].toLong(),
-            dateModified = p[2].toLong(),
-            sha256 = p[3],
-            dHash = p[4].toLong(),
-            exif = exif,
-            partialHash = if (p.size >= 13) p[12] else "",
-            blurScore = if (p.size >= 14) p[13].toDoubleOrNull() ?: -1.0 else -1.0,
-            dHash2 = if (p.size >= 15) p[14].toLongOrNull() ?: 0L else 0L,
-            dHash3 = if (p.size >= 16) p[15].toLongOrNull() ?: 0L else 0L
-        )
-    } catch (e: NumberFormatException) {
-        null
-    }
-}
-
-private fun encodeLog(record: DeleteRecord): String = encode(
-    record.time.toString(),
-    record.name,
-    record.size.toString(),
-    record.success.toString()
-)
-
-private fun decodeLog(raw: String): DeleteRecord? {
-    val p = decode(raw)
-    if (p.size < 4) return null
-    return try {
-        DeleteRecord(
-            time = p[0].toLong(),
-            name = p[1],
-            size = p[2].toLong(),
-            success = p[3].toBoolean()
-        )
-    } catch (e: NumberFormatException) {
-        null
     }
 }
