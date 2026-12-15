@@ -348,11 +348,16 @@ class WorkspaceRepository(context: Context) {
             mimeType.contains("webp") -> "webp"
             mimeType.contains("gif") -> "gif"
             mimeType.contains("heic") || mimeType.contains("heif") -> "heic"
+            mimeType.contains("3gpp2") -> "3g2"
+            mimeType.contains("3gpp") -> "3gp"
+            mimeType.contains("mp2t") -> "ts"
+            mimeType.contains("x-msvideo") -> "avi"
+            mimeType.contains("x-ms-wmv") || mimeType.contains("x-ms-asf") -> "wmv"
+            mimeType.contains("m4v") -> "m4v"
             mimeType.contains("mp4") -> "mp4"
             mimeType.contains("quicktime") -> "mov"
             mimeType.contains("matroska") -> "mkv"
             mimeType.contains("webm") -> "webm"
-            mimeType.contains("3gpp") -> "3gp"
             mimeType.startsWith("video/") -> "mp4"
             else -> null
         }
