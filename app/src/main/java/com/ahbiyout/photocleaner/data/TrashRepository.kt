@@ -112,7 +112,7 @@ class TrashRepository(context: Context) {
                     fileName = photo.name,
                     filePath = file.absolutePath,
                     originalUri = photo.uri.toString(),
-                    mimeType = resolver.getType(photo.uri) ?: guessMime(photo.name),
+                    mimeType = resolver.getType(photo.uri) ?: guessMimeType(photo.name),
                     dateTaken = photo.dateTaken,
                     dateAdded = photo.dateAdded,
                     dateModified = photo.dateModified,
@@ -374,17 +374,6 @@ class TrashRepository(context: Context) {
             indexFile.writeText(array.toString())
         } catch (e: Exception) {
             // 인덱스 저장 실패는 앱 동작을 막지 않습니다.
-        }
-    }
-
-    private fun guessMime(name: String): String {
-        val lower = name.lowercase()
-        return when {
-            lower.endsWith(".png") -> "image/png"
-            lower.endsWith(".webp") -> "image/webp"
-            lower.endsWith(".heic") || lower.endsWith(".heif") -> "image/heic"
-            lower.endsWith(".gif") -> "image/gif"
-            else -> "image/jpeg"
         }
     }
 

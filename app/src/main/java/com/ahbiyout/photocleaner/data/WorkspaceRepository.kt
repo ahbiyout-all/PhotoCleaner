@@ -90,7 +90,7 @@ class WorkspaceRepository(context: Context) {
         try {
             photos.forEachIndexed { index, photo ->
                 val mime = runCatching { resolver.getType(photo.uri) }.getOrNull()
-                    ?: guessMime(photo.name)
+                    ?: guessMimeType(photo.name)
                 created += copyOne(
                     uri = photo.uri,
                     fileName = photo.name,
@@ -339,22 +339,6 @@ class WorkspaceRepository(context: Context) {
             indexFile.writeText(array.toString())
         } catch (e: Exception) {
             // 인덱스 저장 실패는 작업공간 사용을 막지 않습니다.
-        }
-    }
-
-    private fun guessMime(name: String): String {
-        val lower = name.lowercase()
-        return when {
-            lower.endsWith(".png") -> "image/png"
-            lower.endsWith(".webp") -> "image/webp"
-            lower.endsWith(".heic") || lower.endsWith(".heif") -> "image/heic"
-            lower.endsWith(".gif") -> "image/gif"
-            lower.endsWith(".mp4") -> "video/mp4"
-            lower.endsWith(".mov") -> "video/quicktime"
-            lower.endsWith(".mkv") -> "video/x-matroska"
-            lower.endsWith(".webm") -> "video/webm"
-            lower.endsWith(".3gp") -> "video/3gpp"
-            else -> "image/jpeg"
         }
     }
 
