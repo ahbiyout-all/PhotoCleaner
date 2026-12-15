@@ -25,7 +25,9 @@ data class CacheEntry(
     val partialHash: String = "",
     val blurScore: Double = -1.0,
     val dHash2: Long = 0L,
-    val dHash3: Long = 0L
+    val dHash3: Long = 0L,
+    val dHash4: Long = 0L,
+    val dHash5: Long = 0L
 )
 
 data class DeleteRecord(
@@ -128,8 +130,8 @@ class PhotoStore(context: Context) {
         private val INCLUDE_VIDEOS_KEY = booleanPreferencesKey("include_videos")
         private val CACHE_VERSION_KEY = intPreferencesKey("cache_version")
 
-        /** 해시 계산 방식이 바뀔 때 올립니다. (2: 동영상 다중 프레임 해시) */
-        private const val CACHE_VERSION = 2
+        /** 해시 계산 방식이 바뀔 때 올립니다. (2: 동영상 다중 프레임 해시, 3: 프레임 5개) */
+        private const val CACHE_VERSION = 3
         private const val MAX_CACHE = 200_000
         private const val MAX_LOG = 100
     }

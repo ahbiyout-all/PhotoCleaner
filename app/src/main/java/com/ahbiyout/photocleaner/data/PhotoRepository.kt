@@ -89,7 +89,9 @@ class PhotoRepository(
                                     dHash = hashes.getOrElse(0) { 0L },
                                     blurScore = -1.0,
                                     dHash2 = hashes.getOrElse(1) { 0L },
-                                    dHash3 = hashes.getOrElse(2) { 0L }
+                                    dHash3 = hashes.getOrElse(2) { 0L },
+                                    dHash4 = hashes.getOrElse(3) { 0L },
+                                    dHash5 = hashes.getOrElse(4) { 0L }
                                 )
                             } else {
                                 val metrics = HashUtil.thumbnailMetrics(resolver, photo.uri)
@@ -152,7 +154,15 @@ class PhotoRepository(
 
         val resultPhotos = photos.mapIndexed { index, photo ->
             val entry = entries[index]!!
-            photo.copy(sha256 = entry.sha256, dHash = entry.dHash, blurScore = entry.blurScore, dHash2 = entry.dHash2, dHash3 = entry.dHash3)
+            photo.copy(
+                sha256 = entry.sha256,
+                dHash = entry.dHash,
+                blurScore = entry.blurScore,
+                dHash2 = entry.dHash2,
+                dHash3 = entry.dHash3,
+                dHash4 = entry.dHash4,
+                dHash5 = entry.dHash5
+            )
         }
         LoadResult(resultPhotos, reusedFlags.count { it })
     }

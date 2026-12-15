@@ -209,7 +209,7 @@ class PhotoViewModel(
                     dHash = { it.dHash },
                     similarityThreshold = threshold,
                     extraDHashes = { p ->
-                        if (p.mediaKind == MediaKind.VIDEO) longArrayOf(p.dHash2, p.dHash3).filter { it != 0L }.toLongArray()
+                        if (p.mediaKind == MediaKind.VIDEO) longArrayOf(p.dHash2, p.dHash3, p.dHash4, p.dHash5).filter { it != 0L }.toLongArray()
                         else LongArray(0)
                     },
                     durationMs = { if (it.mediaKind == MediaKind.VIDEO) it.durationMs else 0L }
@@ -448,7 +448,7 @@ class PhotoViewModel(
             dHash = { it.dHash },
             similarityThreshold = _uiState.value.similarityThreshold,
             extraDHashes = { p ->
-                if (p.mediaKind == MediaKind.VIDEO) longArrayOf(p.dHash2, p.dHash3).filter { it != 0L }.toLongArray()
+                if (p.mediaKind == MediaKind.VIDEO) longArrayOf(p.dHash2, p.dHash3, p.dHash4, p.dHash5).filter { it != 0L }.toLongArray()
                 else LongArray(0)
             },
             durationMs = { if (it.mediaKind == MediaKind.VIDEO) it.durationMs else 0L }

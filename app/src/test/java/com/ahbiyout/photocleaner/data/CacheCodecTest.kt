@@ -18,7 +18,9 @@ class CacheCodecTest {
             partialHash = "partial",
             blurScore = 812.5,
             dHash2 = 7L,
-            dHash3 = 9L
+            dHash3 = 9L,
+            dHash4 = 11L,
+            dHash5 = 13L
         )
         val (key, decoded) = CacheCodec.decodeCache(CacheCodec.encodeCache("VIDEO:10", entry))!!
         assertEquals("VIDEO:10", key)
@@ -38,6 +40,22 @@ class CacheCodecTest {
         assertEquals(-1.0, entry.blurScore, 0.0)
         assertEquals(0L, entry.dHash2)
         assertEquals(0L, entry.dHash3)
+    }
+
+    @Test
+    fun entry_from_three_frame_era_has_zero_extra_frames() {
+        // 이전 버전: 16개 필드(dHash3까지)만 저장된 항목도 그대로 읽혀야 함
+        val sixteen = CacheCodec.encode(
+            "VIDEO:7", "100", "200", "sha", "77",
+            "", "", "", "", "", "", "",
+            "partial", "700.0", "3", "5"
+        )
+        val (key, entry) = CacheCodec.decodeCache(sixteen)!!
+        assertEquals("VIDEO:7", key)
+        assertEquals(3L, entry.dHash2)
+        assertEquals(5L, entry.dHash3)
+        assertEquals(0L, entry.dHash4)
+        assertEquals(0L, entry.dHash5)
     }
 
     @Test

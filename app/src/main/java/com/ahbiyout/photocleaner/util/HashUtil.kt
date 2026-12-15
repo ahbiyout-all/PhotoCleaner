@@ -94,7 +94,7 @@ object HashUtil {
             } else {
                 listOf(1_000_000L, 2_000_000L, 500_000L)
             }
-            val out = ArrayList<Long>(3)
+            val out = ArrayList<Long>(5)
             for (timeUs in candidatesUs) {
                 val bitmap = try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -113,7 +113,7 @@ object HashUtil {
                     if (hash != 0L && out.none { existing -> hamming(existing, hash) == 0 }) {
                         out += hash
                     }
-                    if (out.size >= 3) break
+                    if (out.size >= 5) break
                 }
             }
             if (out.isEmpty()) {

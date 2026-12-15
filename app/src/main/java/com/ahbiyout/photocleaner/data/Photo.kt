@@ -33,5 +33,7 @@ data class Photo(
     val durationMs: Long = 0L,
     val mimeType: String = "",
     val dHash2: Long = 0L,
-    val dHash3: Long = 0L
+    val dHash3: Long = 0L,
+    val dHash4: Long = 0L,
+    val dHash5: Long = 0L
 )
