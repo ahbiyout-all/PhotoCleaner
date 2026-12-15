@@ -1390,12 +1390,20 @@ fun PhotoScreen(vm: PhotoViewModel) {
     if (showWorkspace) {
         var workspaceSelected by remember { mutableStateOf(setOf<String>()) }
         var workspaceSort by remember { mutableStateOf("added") } // added, name, size
+        var workspaceFormatFilter by remember { mutableStateOf(VideoFormatFilter.ALL) }
         var workspacePreview by remember { mutableStateOf<WorkspaceEntry?>(null) }
         val workspaceEntriesRaw = state.workspaceEntries
-        val workspaceEntries = when (workspaceSort) {
+        val workspaceSorted = when (workspaceSort) {
             "name" -> workspaceEntriesRaw.sortedBy { it.fileName.lowercase() }
             "size" -> workspaceEntriesRaw.sortedByDescending { it.size }
             else -> workspaceEntriesRaw
+        }
+        val workspaceEntries = if (workspaceFormatFilter == VideoFormatFilter.ALL) {
+            workspaceSorted
+        } else {
+            workspaceSorted.filter {
+                it.mediaKind == "VIDEO" && detectVideoFormat(it.mimeType, it.fileName) == workspaceFormatFilter
+            }
         }
         LaunchedEffect(workspaceEntriesRaw) {
             val ids = workspaceEntriesRaw.map { it.id }.toSet()
@@ -1449,6 +1457,25 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         item { FilterChip(selected = workspaceSort == "size", onClick = { workspaceSort = "size" }, label = { Text("크기순") }) }
                         item { Text("${workspaceEntries.size}개 · ${formatSize(workspaceEntries.sumOf { it.size })}" + if (selectedWorkspaceEntries.isNotEmpty()) " / 선택 ${selectedWorkspaceEntries.size}개" else "", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 10.dp)) }
                     }
+                    if (workspaceEntriesRaw.any { it.mediaKind == "VIDEO" }) {
+                        val wsFormatCounts = workspaceEntriesRaw
+                            .filter { it.mediaKind == "VIDEO" }
+                            .groupingBy { detectVideoFormat(it.mimeType, it.fileName) }
+                            .eachCount()
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                            item { Text("형식", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
+                            items(VideoFormatFilter.values().toList()) { format ->
+                                val count = if (format == VideoFormatFilter.ALL) wsFormatCounts.values.sum() else wsFormatCounts[format] ?: 0
+                                if (format == VideoFormatFilter.ALL || count > 0) {
+                                    FilterChip(
+                                        selected = workspaceFormatFilter == format,
+                                        onClick = { workspaceFormatFilter = format },
+                                        label = { Text("${format.label} $count") }
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     if (state.copyingToWorkspace) {
                         val progress = if (state.workspaceTotal > 0) state.workspaceProgress.toFloat() / state.workspaceTotal else 0f
@@ -1461,10 +1488,17 @@ fun PhotoScreen(vm: PhotoViewModel) {
 
                     if (workspaceEntries.isEmpty()) {
                         Spacer(Modifier.height(20.dp))
-                        Text("작업공간이 비어 있습니다. 위에서 사진/앨범/폴더를 복사해 시작하세요.", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (workspaceEntriesRaw.isEmpty()) {
+                                "작업공간이 비어 있습니다. 위에서 사진/앨범/폴더를 복사해 시작하세요."
+                            } else {
+                                "해당 형식의 동영상이 없습니다. 형식 필터를 해제해 보세요."
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            TextButton(onClick = { workspaceSelected = workspaceEntries.map { it.id }.toSet() }) { Text("전체 선택") }
+                            TextButton(onClick = { workspaceSelected = workspaceEntries.map { it.id }.toSet() }) { Text(if (workspaceFormatFilter != VideoFormatFilter.ALL) "보이는 항목 전체 선택" else "전체 선택") }
                             TextButton(onClick = { workspaceSelected = emptySet() }) { Text("선택 해제") }
                             if (selectedWorkspaceEntries.isNotEmpty()) {
                                 TextButton(onClick = { vm.removeWorkspaceEntries(selectedWorkspaceEntries); workspaceSelected = emptySet() }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("선택 제거") }
@@ -1502,8 +1536,8 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                             }
                                         }
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, -1) }, enabled = workspaceSort == "added" && !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("↑") }
-                                            TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, 1) }, enabled = workspaceSort == "added" && !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("↓") }
+                                            TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, -1) }, enabled = workspaceSort == "added" && workspaceFormatFilter == VideoFormatFilter.ALL && !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("↑") }
+                                            TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, 1) }, enabled = workspaceSort == "added" && workspaceFormatFilter == VideoFormatFilter.ALL && !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("↓") }
                                         }
                                     }
                                 }
@@ -1512,7 +1546,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
 
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            if (selectedWorkspaceEntries.isNotEmpty()) "선택한 ${selectedWorkspaceEntries.size}개로 만들기" else "전체 ${workspaceEntries.size}개로 만들기 (GIF/MP4는 사진만 사용)",
+                            if (selectedWorkspaceEntries.isNotEmpty()) "선택한 ${selectedWorkspaceEntries.size}개로 만들기" else if (workspaceFormatFilter != VideoFormatFilter.ALL) "보이는 ${workspaceEntries.size}개로 만들기 (GIF/MP4는 사진만 사용)" else "전체 ${workspaceEntries.size}개로 만들기 (GIF/MP4는 사진만 사용)",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
