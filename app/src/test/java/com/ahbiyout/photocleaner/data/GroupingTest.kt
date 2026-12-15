@@ -191,4 +191,125 @@ class GroupingTest {
         assertEquals(1, groups.size)
         assertEquals(2, groups[0].items.size)
     }
+
+    @Test
+    fun empty_sha_is_never_treated_as_exact_duplicate() {
+        val items = listOf(
+            Item(1, "", 0b1000L),
+            Item(2, "", 0b1001L)
+        )
+        val groups = group(items, threshold = 1)
+
+        // exact 그룹은 만들어지지 않고, dHash가 같지 않으면 유사 그룹도 없음
+        assertEquals(0, groups.count { it.isExact })
+    }
+
+    @Test
+    fun similarity_boundary_is_inclusive() {
+        val items = listOf(Item(1, "a", 0b1000L), Item(2, "b", 0b1011L)) // hamming = 2
+        assertEquals(1, group(items, threshold = 2).size)
+        assertEquals(0, group(items, threshold = 1).size)
+    }
+
+    @Test
+    fun threshold_zero_only_groups_identical_hashes() {
+        val items = listOf(
+            Item(1, "a", 0b1000L),
+            Item(2, "b", 0b1000L),
+            Item(3, "c", 0b1001L)
+        )
+        val groups = group(items, threshold = 0)
+        assertEquals(1, groups.size)
+        assertEquals(setOf(1L, 2L), groups[0].items.map { it.id }.toSet())
+    }
+
+    @Test
+    fun duration_guard_allows_small_length_difference() {
+        val items = listOf(Item(1, "a", 0b1000L), Item(2, "b", 0b1001L))
+        // 10초 vs 12초: 차이 2초(경계) 이하라 같은 영상 후보로 허용
+        val groups = Grouping.group(
+            items = items,
+            id = { it.id },
+            sha256 = { it.sha },
+            dHash = { it.hash },
+            similarityThreshold = 1,
+            durationMs = { if (it.id == 1L) 10_000L else 12_000L }
+        )
+        assertEquals(1, groups.size)
+    }
+
+    @Test
+    fun duration_guard_is_skipped_when_duration_unknown() {
+        val items = listOf(Item(1, "a", 0b1000L), Item(2, "b", 0b1001L))
+        val groups = Grouping.group(
+            items = items,
+            id = { it.id },
+            sha256 = { it.sha },
+            dHash = { it.hash },
+            similarityThreshold = 1,
+            durationMs = { 0L }
+        )
+        assertEquals(1, groups.size)
+    }
+
+    @Test
+    fun zero_primary_hash_can_still_match_via_extra_frame() {
+        val extras = mapOf(1L to longArrayOf(0b1010L), 2L to longArrayOf(0b1011L))
+        val items = listOf(Item(1, "a", 0L), Item(2, "b", 0L))
+        val groups = Grouping.group(
+            items = items,
+            id = { it.id },
+            sha256 = { it.sha },
+            dHash = { it.hash },
+            similarityThreshold = 1,
+            extraDHashes = { extras[it.id] ?: LongArray(0) }
+        )
+        assertEquals(1, groups.size)
+        assertEquals(setOf(1L, 2L), groups[0].items.map { it.id }.toSet())
+    }
+
+    @Test
+    fun groups_are_sorted_by_item_count_descending() {
+        val items = listOf(
+            Item(1, "x", 0b1000L),
+            Item(2, "x", 0b1000L),
+            Item(3, "y", 0b0001L),
+            Item(4, "y", 0b0001L),
+            Item(5, "z", 0b0100L),
+            Item(6, "z", 0b0100L),
+            Item(7, "w", 0b0010L),
+            Item(8, "w", 0b0010L),
+            Item(9, "w2", 0b0010L)
+        )
+        val groups = group(items)
+        assertEquals(groups.map { it.items.size }, groups.map { it.items.size }.sortedDescending())
+    }
+
+    @Test
+    fun find_sequences_requires_min_size() {
+        val twoItems = listOf(Item(0, "a", 0b1000L), Item(1, "b", 0b1001L))
+        val sequences = Grouping.findSequences(twoItems, { (it.id + 1) * 1000L }, { it.hash })
+        assertEquals(0, sequences.size)
+    }
+
+    @Test
+    fun find_sequences_respects_custom_gap() {
+        val items = listOf(
+            Item(0, "a", 0b1000L),
+            Item(1, "b", 0b1001L),
+            Item(2, "c", 0b1011L)
+        )
+        // 간격 2초(2000/4000/6000): 기본 maxGap(3초)에서는 묶이고, 1초로 줄이면 끊김
+        assertEquals(1, Grouping.findSequences(items, { (it.id + 1) * 2000L }, { it.hash }).size)
+        assertEquals(0, Grouping.findSequences(items, { (it.id + 1) * 2000L }, { it.hash }, maxGapMs = 1000).size)
+    }
+
+    @Test
+    fun reclaimable_bytes_sums_across_groups() {
+        val groups = listOf(
+            Grouping.PhotoGroup("a", listOf(Item(1, "a", 1, size = 100L), Item(2, "b", 2, size = 40L)), true),
+            Grouping.PhotoGroup("b", listOf(Item(3, "c", 3, size = 10L), Item(4, "d", 4, size = 5L)), false)
+        )
+        assertEquals(45L, Grouping.reclaimableBytes(groups) { it.size })
+    }
 }
