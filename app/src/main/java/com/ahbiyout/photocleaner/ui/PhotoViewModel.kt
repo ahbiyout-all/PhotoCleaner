@@ -33,7 +33,8 @@ enum class SortMode(val label: String) {
     DATE_DESC("최신순"),
     SIZE_DESC("용량순"),
     DURATION_DESC("길이순"),
-    NAME_ASC("이름순")
+    NAME_ASC("이름순"),
+    FORMAT_ASC("형식순")
 }
 
 enum class DateFilter(val label: String, val days: Long?) {
@@ -300,7 +301,10 @@ class PhotoViewModel(
             mediaFilter = value,
             screenshotsOnly = if (value == MediaFilter.VIDEOS) false else s.screenshotsOnly,
             videoFormatFilter = if (value == MediaFilter.PHOTOS) VideoFormatFilter.ALL else s.videoFormatFilter,
-            sort = if (value != MediaFilter.VIDEOS && s.sort == SortMode.DURATION_DESC) {
+            sort = if (
+                (value != MediaFilter.VIDEOS && s.sort == SortMode.DURATION_DESC) ||
+                (value == MediaFilter.PHOTOS && s.sort == SortMode.FORMAT_ASC)
+            ) {
                 SortMode.DATE_DESC
             } else {
                 s.sort
@@ -313,7 +317,7 @@ class PhotoViewModel(
         _uiState.value = s.copy(
             showAllPhotos = true,
             mediaFilter = MediaFilter.PHOTOS,
-            sort = if (s.sort == SortMode.DURATION_DESC) SortMode.DATE_DESC else s.sort
+            sort = if (s.sort == SortMode.DURATION_DESC || s.sort == SortMode.FORMAT_ASC) SortMode.DATE_DESC else s.sort
         )
     }
 
@@ -553,6 +557,10 @@ class PhotoViewModel(
             SortMode.SIZE_DESC -> filtered.sortedByDescending { it.size }
             SortMode.DURATION_DESC -> filtered.sortedByDescending { it.durationMs }
             SortMode.NAME_ASC -> filtered.sortedBy { it.name.lowercase() }
+            SortMode.FORMAT_ASC -> filtered.sortedWith(
+                compareBy<Photo> { if (it.mediaKind == MediaKind.VIDEO) videoFormatOf(it).ordinal else VideoFormatFilter.OTHER.ordinal }
+                    .thenByDescending { it.dateTaken }
+            )
         }
     }
 
@@ -1036,6 +1044,10 @@ class PhotoViewModel(
             SortMode.SIZE_DESC -> items.sortedByDescending { it.size }
             SortMode.DURATION_DESC -> items.sortedByDescending { it.durationMs }
             SortMode.NAME_ASC -> items.sortedBy { it.name.lowercase() }
+            SortMode.FORMAT_ASC -> items.sortedWith(
+                compareBy<Photo> { if (it.mediaKind == MediaKind.VIDEO) videoFormatOf(it).ordinal else VideoFormatFilter.OTHER.ordinal }
+                    .thenByDescending { it.dateTaken }
+            )
         }
     }
 
@@ -1057,6 +1069,12 @@ class PhotoViewModel(
             }
             SortMode.NAME_ASC -> compareBy<Grouping.PhotoGroup<Photo>> { group ->
                 group.items.firstOrNull()?.name?.lowercase() ?: ""
+            }
+            SortMode.FORMAT_ASC -> compareBy<Grouping.PhotoGroup<Photo>> { group ->
+                group.items.filter { it.mediaKind == MediaKind.VIDEO }
+                    .minOfOrNull { videoFormatOf(it).ordinal } ?: VideoFormatFilter.OTHER.ordinal
+            }.thenByDescending { group ->
+                group.items.maxOfOrNull { it.dateTaken } ?: 0L
             }
         }
     }
