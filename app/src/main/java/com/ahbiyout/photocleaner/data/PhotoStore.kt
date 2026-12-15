@@ -64,8 +64,12 @@ class PhotoStore(context: Context) {
     }
 
     suspend fun readCache(): Map<String, CacheEntry> {
-        val raw = dataStore.data.map { it[CACHE_KEY] ?: emptySet() }.first()
-        return raw.mapNotNull(::decodeCache).associate { (id, entry) -> id to entry }
+        val prefs = dataStore.data.first()
+        // 해시 알고리즘(동영상 다중 프레임 등)이 바뀌면 이전 캐시는 한 번 버립니다.
+        if ((prefs[CACHE_VERSION_KEY] ?: 0) != CACHE_VERSION) return emptyMap()
+        return (prefs[CACHE_KEY] ?: emptySet())
+            .mapNotNull(::decodeCache)
+            .associate { (id, entry) -> id to entry }
     }
 
     suspend fun writeCache(entries: Map<String, CacheEntry>) {
@@ -74,6 +78,7 @@ class PhotoStore(context: Context) {
                 .take(MAX_CACHE)
                 .map { (id, entry) -> encodeCache(id, entry) }
                 .toSet()
+            prefs[CACHE_VERSION_KEY] = CACHE_VERSION
         }
     }
 
@@ -91,7 +96,10 @@ class PhotoStore(context: Context) {
     }
 
     suspend fun clearCache() {
-        dataStore.edit { prefs -> prefs.remove(CACHE_KEY) }
+        dataStore.edit { prefs ->
+            prefs.remove(CACHE_KEY)
+            prefs.remove(CACHE_VERSION_KEY)
+        }
     }
 
     suspend fun setSimilarityThreshold(value: Int) {
@@ -118,6 +126,10 @@ class PhotoStore(context: Context) {
         private val RETENTION_KEY = intPreferencesKey("trash_retention_days")
         private val EXCLUDED_BUCKETS_KEY = stringSetPreferencesKey("excluded_buckets")
         private val INCLUDE_VIDEOS_KEY = booleanPreferencesKey("include_videos")
+        private val CACHE_VERSION_KEY = intPreferencesKey("cache_version")
+
+        /** 해시 계산 방식이 바뀔 때 올립니다. (2: 동영상 다중 프레임 해시) */
+        private const val CACHE_VERSION = 2
         private const val MAX_CACHE = 200_000
         private const val MAX_LOG = 100
     }
