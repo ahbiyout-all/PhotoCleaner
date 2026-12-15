@@ -33,3 +33,14 @@ fun detectVideoFormat(mimeType: String, fileName: String): VideoFormatFilter {
 
 /** Photo의 MIME 타입/파일명으로 동영상 컨테이너 형식을 판별합니다. */
 fun videoFormatOf(photo: Photo): VideoFormatFilter = detectVideoFormat(photo.mimeType, photo.name)
+
+/**
+ * 형식 정렬용 키: 동영상은 형식 enum 순서, 사진은 맨 뒤로 보냅니다.
+ * (정렬 로직을 순수 함수로 분리해 단위 테스트할 수 있게 합니다.)
+ */
+fun videoFormatSortKey(mediaKind: MediaKind, mimeType: String, fileName: String): Int =
+    if (mediaKind == MediaKind.VIDEO) detectVideoFormat(mimeType, fileName).ordinal
+    else VideoFormatFilter.values().size
+
+fun videoFormatSortKey(photo: Photo): Int =
+    videoFormatSortKey(photo.mediaKind, photo.mimeType, photo.name)

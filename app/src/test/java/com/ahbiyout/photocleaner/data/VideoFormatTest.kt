@@ -51,4 +51,26 @@ class VideoFormatTest {
     fun unknown_video_mime_is_other_not_crash() {
         assertEquals(VideoFormatFilter.OTHER, detectVideoFormat("video/x-unknown", "clip.xyz"))
     }
+
+    @Test
+    fun sort_key_orders_videos_by_format_and_photos_last() {
+        val mp4 = videoFormatSortKey(MediaKind.VIDEO, "video/mp4", "a.mp4")
+        val mov = videoFormatSortKey(MediaKind.VIDEO, "video/quicktime", "b.mov")
+        val photo = videoFormatSortKey(MediaKind.IMAGE, "image/jpeg", "c.jpg")
+
+        assertEquals(VideoFormatFilter.MP4.ordinal, mp4)
+        assertEquals(VideoFormatFilter.MOV.ordinal, mov)
+        assertEquals(VideoFormatFilter.values().size, photo)
+        // 형식 enum 순서(MP4가 MOV보다 앞)와 사진이 마지막인지 확인
+        assert(mp4 < mov)
+        assert(mov < photo)
+    }
+
+    @Test
+    fun sort_key_is_deterministic_for_same_format() {
+        assertEquals(
+            videoFormatSortKey(MediaKind.VIDEO, "video/mp4", "x.mp4"),
+            videoFormatSortKey(MediaKind.VIDEO, "", "y.mp4")
+        )
+    }
 }

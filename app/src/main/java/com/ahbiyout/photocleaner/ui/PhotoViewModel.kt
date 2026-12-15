@@ -19,6 +19,7 @@ import com.ahbiyout.photocleaner.data.WorkspaceEntry
 import com.ahbiyout.photocleaner.data.WorkspaceRepository
 import com.ahbiyout.photocleaner.data.VideoFormatFilter
 import com.ahbiyout.photocleaner.data.videoFormatOf
+import com.ahbiyout.photocleaner.data.videoFormatSortKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -558,8 +559,7 @@ class PhotoViewModel(
             SortMode.DURATION_DESC -> filtered.sortedByDescending { it.durationMs }
             SortMode.NAME_ASC -> filtered.sortedBy { it.name.lowercase() }
             SortMode.FORMAT_ASC -> filtered.sortedWith(
-                compareBy<Photo> { if (it.mediaKind == MediaKind.VIDEO) videoFormatOf(it).ordinal else VideoFormatFilter.OTHER.ordinal }
-                    .thenByDescending { it.dateTaken }
+                compareBy<Photo> { videoFormatSortKey(it) }.thenByDescending { it.dateTaken }
             )
         }
     }
@@ -1003,7 +1003,10 @@ class PhotoViewModel(
             groups.take(20).forEachIndexed { i, g ->
                 val type = if (g.isExact) "완전중복" else "유사"
                 appendLine("${i + 1}. [$type] ${g.items.size}장 / ${formatSizeSum(g.items)}")
-                g.items.take(5).forEach { p -> appendLine("   - ${p.name} (${formatBytes(p.size)})") }
+                g.items.take(5).forEach { p ->
+                    val fmt = if (p.mediaKind == MediaKind.VIDEO) " · ${videoFormatOf(p).label}" else ""
+                    appendLine("   - ${p.name} (${formatBytes(p.size)}$fmt)")
+                }
             }
         }
     }
@@ -1014,14 +1017,15 @@ class PhotoViewModel(
         val s = _uiState.value
         val groups = visibleGroups(s)
         return buildString {
-            appendLine("group_index,type,item_count,media_kind,item_name,size_bytes,blur_score,date_taken,duration_ms,bucket,mime_type")
+            appendLine("group_index,type,item_count,media_kind,item_name,size_bytes,blur_score,date_taken,duration_ms,bucket,mime_type,video_format")
             groups.forEachIndexed { index, group ->
                 val type = if (group.isExact) "exact" else "similar"
                 group.items.forEach { p ->
                     val name = p.name.replace("\"", "\"\"")
                     val bucket = (p.bucket ?: "").replace("\"", "\"\"")
                     val mime = p.mimeType.replace("\"", "\"\"")
-                    appendLine("${index + 1},$type,${group.items.size},${p.mediaKind.name.lowercase()},\"$name\",${p.size},${p.blurScore},${p.dateTaken},${p.durationMs},\"$bucket\",\"$mime\"")
+                    val formatLabel = if (p.mediaKind == MediaKind.VIDEO) videoFormatOf(p).label else ""
+                    appendLine("${index + 1},$type,${group.items.size},${p.mediaKind.name.lowercase()},\"$name\",${p.size},${p.blurScore},${p.dateTaken},${p.durationMs},\"$bucket\",\"$mime\",\"$formatLabel\"")
                 }
             }
         }
@@ -1045,8 +1049,7 @@ class PhotoViewModel(
             SortMode.DURATION_DESC -> items.sortedByDescending { it.durationMs }
             SortMode.NAME_ASC -> items.sortedBy { it.name.lowercase() }
             SortMode.FORMAT_ASC -> items.sortedWith(
-                compareBy<Photo> { if (it.mediaKind == MediaKind.VIDEO) videoFormatOf(it).ordinal else VideoFormatFilter.OTHER.ordinal }
-                    .thenByDescending { it.dateTaken }
+                compareBy<Photo> { videoFormatSortKey(it) }.thenByDescending { it.dateTaken }
             )
         }
     }
@@ -1071,8 +1074,7 @@ class PhotoViewModel(
                 group.items.firstOrNull()?.name?.lowercase() ?: ""
             }
             SortMode.FORMAT_ASC -> compareBy<Grouping.PhotoGroup<Photo>> { group ->
-                group.items.filter { it.mediaKind == MediaKind.VIDEO }
-                    .minOfOrNull { videoFormatOf(it).ordinal } ?: VideoFormatFilter.OTHER.ordinal
+                group.items.minOfOrNull { videoFormatSortKey(it) } ?: Int.MAX_VALUE
             }.thenByDescending { group ->
                 group.items.maxOfOrNull { it.dateTaken } ?: 0L
             }
