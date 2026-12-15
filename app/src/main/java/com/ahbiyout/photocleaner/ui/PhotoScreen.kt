@@ -579,7 +579,8 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             } else {
                                 formatCounts[format] ?: 0
                             }
-                            if (format == VideoFormatFilter.ALL || count > 0) {
+                            // 현재 선택된 형식은 남은 항목이 없어도 보여야 해제할 수 있습니다.
+                            if (format == VideoFormatFilter.ALL || count > 0 || state.videoFormatFilter == format) {
                                 val size = if (format == VideoFormatFilter.ALL) {
                                     formatSizes.values.sum()
                                 } else {
@@ -1425,6 +1426,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 it.mediaKind == "VIDEO" && detectVideoFormat(it.mimeType, it.fileName) == workspaceFormatFilter
             }
         }
+        // 필터로 일부가 숨겨진 상태에서는 이웃이 보이지 않으므로 재정렬을 막습니다.
+        val canReorderWorkspace = workspaceSort == "added" && workspaceFormatFilter == VideoFormatFilter.ALL &&
+            !state.copyingToWorkspace && !state.makingGif && !state.makingVideo
         LaunchedEffect(workspaceEntriesRaw) {
             val ids = workspaceEntriesRaw.map { it.id }.toSet()
             workspaceSelected = workspaceSelected.intersect(ids)
@@ -1444,7 +1448,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         TextButton(onClick = { showWorkspace = false }) { Text("닫기") }
                     }
                     Text(
-                        "원본은 그대로 두고 복사본으로 작업합니다. 항목 선택 후 GIF/MP4를 만들 수 있고, ↑↓로 순서를 조정할 수 있습니다.",
+                        "원본은 그대로 두고 복사본으로 작업합니다. 항목 선택 후 GIF/MP4를 만들 수 있고, ⇈↑↓⇊로 순서를 조정할 수 있습니다.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(8.dp))
@@ -1486,7 +1490,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                             item { Text("형식", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
                             items(VideoFormatFilter.values().toList()) { format ->
                                 val count = if (format == VideoFormatFilter.ALL) wsFormatCounts.values.sum() else wsFormatCounts[format] ?: 0
-                                if (format == VideoFormatFilter.ALL || count > 0) {
+                                if (format == VideoFormatFilter.ALL || count > 0 || workspaceFormatFilter == format) {
                                     val size = if (format == VideoFormatFilter.ALL) wsFormatSizes.values.sum() else wsFormatSizes[format] ?: 0L
                                     FilterChip(
                                         selected = workspaceFormatFilter == format,
@@ -1571,8 +1575,10 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                             }
                                         }
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, -1) }, enabled = workspaceSort == "added" && workspaceFormatFilter == VideoFormatFilter.ALL && !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("↑") }
-                                            TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, 1) }, enabled = workspaceSort == "added" && workspaceFormatFilter == VideoFormatFilter.ALL && !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("↓") }
+                                            TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, Int.MIN_VALUE / 2) }, enabled = canReorderWorkspace && index > 0) { Text("⇈") }
+                                            TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, -1) }, enabled = canReorderWorkspace && index > 0) { Text("↑") }
+                                            TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, 1) }, enabled = canReorderWorkspace && index < workspaceEntries.lastIndex) { Text("↓") }
+                                            TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, Int.MAX_VALUE / 2) }, enabled = canReorderWorkspace && index < workspaceEntries.lastIndex) { Text("⇊") }
                                         }
                                     }
                                 }
