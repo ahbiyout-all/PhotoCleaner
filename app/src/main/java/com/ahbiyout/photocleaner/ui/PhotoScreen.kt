@@ -75,6 +75,7 @@ import com.ahbiyout.photocleaner.data.TrashEntry
 import com.ahbiyout.photocleaner.data.WorkspaceEntry
 import com.ahbiyout.photocleaner.data.VideoFormatFilter
 import com.ahbiyout.photocleaner.data.videoFormatOf
+import com.ahbiyout.photocleaner.data.detectVideoFormat
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -1490,7 +1491,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text("${index + 1}. ${entry.fileName}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             val meta = if (entry.mediaKind == "VIDEO") {
-                                                "${formatSize(entry.size)} · ${formatDuration(entry.durationMs)} · 동영상"
+                                                "${detectVideoFormat(entry.mimeType, entry.fileName).label} · ${formatSize(entry.size)} · ${formatDuration(entry.durationMs)}"
                                             } else {
                                                 "${formatSize(entry.size)} · ${entry.width}x${entry.height}"
                                             }
@@ -1576,7 +1577,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            "${formatSize(entry.size)} · ${daysLeft(entry)}일 남음",
+                                            if (entry.mediaKind == "VIDEO") {
+                                                "${detectVideoFormat(entry.mimeType, entry.fileName).label} · ${formatSize(entry.size)} · ${formatDuration(entry.durationMs)} · ${daysLeft(entry)}일 남음"
+                                            } else {
+                                                "${formatSize(entry.size)} · ${daysLeft(entry)}일 남음"
+                                            },
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                     }
