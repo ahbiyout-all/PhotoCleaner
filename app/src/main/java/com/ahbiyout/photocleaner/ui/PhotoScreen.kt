@@ -1458,20 +1458,35 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         item { Text("${workspaceEntries.size}개 · ${formatSize(workspaceEntries.sumOf { it.size })}" + if (selectedWorkspaceEntries.isNotEmpty()) " / 선택 ${selectedWorkspaceEntries.size}개" else "", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 10.dp)) }
                     }
                     if (workspaceEntriesRaw.any { it.mediaKind == "VIDEO" }) {
-                        val wsFormatCounts = workspaceEntriesRaw
-                            .filter { it.mediaKind == "VIDEO" }
-                            .groupingBy { detectVideoFormat(it.mimeType, it.fileName) }
-                            .eachCount()
+                        val wsVideos = workspaceEntriesRaw.filter { it.mediaKind == "VIDEO" }
+                        val wsFormatCounts = wsVideos.groupingBy { detectVideoFormat(it.mimeType, it.fileName) }.eachCount()
+                        val wsFormatSizes = wsVideos.groupBy { detectVideoFormat(it.mimeType, it.fileName) }
+                            .mapValues { (_, list) -> list.sumOf { it.size } }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                             item { Text("형식", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
                             items(VideoFormatFilter.values().toList()) { format ->
                                 val count = if (format == VideoFormatFilter.ALL) wsFormatCounts.values.sum() else wsFormatCounts[format] ?: 0
                                 if (format == VideoFormatFilter.ALL || count > 0) {
+                                    val size = if (format == VideoFormatFilter.ALL) wsFormatSizes.values.sum() else wsFormatSizes[format] ?: 0L
                                     FilterChip(
                                         selected = workspaceFormatFilter == format,
                                         onClick = { workspaceFormatFilter = format },
-                                        label = { Text("${format.label} $count") }
+                                        label = { Text("${format.label} $count · ${formatSize(size)}") }
                                     )
+                                }
+                            }
+                            if (workspaceFormatFilter != VideoFormatFilter.ALL) {
+                                item {
+                                    TextButton(
+                                        onClick = {
+                                            val keep = workspaceEntriesRaw.filter {
+                                                it.mediaKind == "VIDEO" && detectVideoFormat(it.mimeType, it.fileName) == workspaceFormatFilter
+                                            }.map { it.id }.toSet()
+                                            vm.removeWorkspaceEntries(workspaceEntriesRaw.filter { it.id !in keep })
+                                            workspaceSelected = emptySet()
+                                        },
+                                        enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo
+                                    ) { Text("${workspaceFormatFilter.label}만 남기기") }
                                 }
                             }
                         }
