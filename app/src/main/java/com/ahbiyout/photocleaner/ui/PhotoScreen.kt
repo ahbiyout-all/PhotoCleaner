@@ -555,10 +555,13 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 }
 
                 if (state.allPhotos.any { it.mediaKind == MediaKind.VIDEO }) {
-                    val formatCounts = state.allPhotos
-                        .filter { it.mediaKind == MediaKind.VIDEO }
+                    val videosOnly = state.allPhotos.filter { it.mediaKind == MediaKind.VIDEO }
+                    val formatCounts = videosOnly
                         .groupingBy { videoFormatOf(it) }
                         .eachCount()
+                    val formatSizes = videosOnly
+                        .groupBy { videoFormatOf(it) }
+                        .mapValues { (_, list) -> list.sumOf { it.size } }
                     LazyRow(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -572,10 +575,15 @@ fun PhotoScreen(vm: PhotoViewModel) {
                                 formatCounts[format] ?: 0
                             }
                             if (format == VideoFormatFilter.ALL || count > 0) {
+                                val size = if (format == VideoFormatFilter.ALL) {
+                                    formatSizes.values.sum()
+                                } else {
+                                    formatSizes[format] ?: 0L
+                                }
                                 FilterChip(
                                     selected = state.videoFormatFilter == format,
                                     onClick = { vm.setVideoFormatFilter(format) },
-                                    label = { Text("${format.label} $count") }
+                                    label = { Text("${format.label} $count · ${formatSize(size)}") }
                                 )
                             }
                         }
@@ -1854,6 +1862,7 @@ private fun photoScoreForUi(photo: Photo): Double {
 }
 
 private fun formatSize(bytes: Long): String = when {
+    bytes >= 1_000_000_000 -> "%.1f GB".format(bytes / 1_000_000_000.0)
     bytes >= 1_000_000 -> "%.1f MB".format(bytes / 1_000_000.0)
     bytes >= 1_000 -> "%.0f KB".format(bytes / 1_000.0)
     else -> "$bytes B"
