@@ -410,11 +410,15 @@ fun PhotoScreen(vm: PhotoViewModel) {
             }
 
             if (state.mediaFilter == MediaFilter.VIDEOS) {
-                val videoCount = visiblePhotos.count { it.mediaKind == MediaKind.VIDEO }
-                val videoSize = visiblePhotos.filter { it.mediaKind == MediaKind.VIDEO }.sumOf { it.size }
+                val videos = visiblePhotos.filter { it.mediaKind == MediaKind.VIDEO }
                 val dupGroups = visibleGroups.count { g -> g.items.any { it.mediaKind == MediaKind.VIDEO } }
+                val formatLine = videos.groupBy { videoFormatOf(it) }
+                    .entries
+                    .sortedByDescending { it.value.size }
+                    .joinToString(" · ") { (fmt, list) -> "${fmt.label} ${list.size}" }
                 Text(
-                    text = "동영상 정리 모드 · ${videoCount}개 · ${formatSize(videoSize)} · 중복 그룹 ${dupGroups}개",
+                    text = "동영상 정리 모드 · ${videos.size}개 · ${formatSize(videos.sumOf { it.size })} · 중복 그룹 ${dupGroups}개" +
+                        if (formatLine.isNotEmpty()) "\n형식: $formatLine" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
