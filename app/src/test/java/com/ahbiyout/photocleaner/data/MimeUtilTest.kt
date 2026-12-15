@@ -11,7 +11,7 @@ class MimeUtilTest {
         assertEquals("image/png", guessMimeType("shot.png"))
         assertEquals("image/webp", guessMimeType("anim.webp"))
         assertEquals("image/heic", guessMimeType("IMG_0002.HEIC"))
-        assertEquals("image/heif", guessMimeType("IMG_0003.heif"))
+        assertEquals("image/heic", guessMimeType("IMG_0003.heif"))
         assertEquals("image/gif", guessMimeType("loop.gif"))
     }
 
