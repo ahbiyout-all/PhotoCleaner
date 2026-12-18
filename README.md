@@ -79,10 +79,11 @@ Android 클래스 없이 검증할 수 있도록 `Grouping`은 제네릭으로 �
 
 ## 권한
 
-- Android 13+: `READ_MEDIA_IMAGES`
-- Android 12 이하: `READ_EXTERNAL_STORAGE`
-- Android 9 이하: `WRITE_EXTERNAL_STORAGE`
-- EXIF GPS: `ACCESS_MEDIA_LOCATION`
+- Android 14+: `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED` (일부 접근)
+- Android 13: `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`
+- Android 12 이하: `READ_EXTERNAL_STORAGE` (최대 SDK 32)
+- Android 9 이하: `WRITE_EXTERNAL_STORAGE` (최대 SDK 28)
+- 사진 GPS EXIF(Android 10+): `ACCESS_MEDIA_LOCATION` — 거부되어도 나머지 EXIF/스캔은 정상 동작하며 위치만 표시되지 않습니다.
 
 ## 알려진 제한
 
