@@ -150,7 +150,7 @@ internal fun PhotoPreviewDialog(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                Text("크기: ${formatSize(photo.size)} · ${photo.width}x${photo.height}", style = MaterialTheme.typography.bodySmall)
+                Text("크기: ${formatBytes(photo.size)} · ${photo.width}x${photo.height}", style = MaterialTheme.typography.bodySmall)
                 exif.camera?.let { Text("카메라: $it", style = MaterialTheme.typography.bodySmall) }
                 exif.dateTime?.let { Text("촬영: $it", style = MaterialTheme.typography.bodySmall) }
                 if (exif.latitude != null && exif.longitude != null) {

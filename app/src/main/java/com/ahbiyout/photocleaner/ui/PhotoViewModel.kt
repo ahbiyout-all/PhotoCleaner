@@ -91,7 +91,7 @@ class PhotoViewModel(
     internal val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
-    private val _deleteRequest = MutableSharedFlow<IntentSender>(extraBufferCapacity = 1)
+    internal val _deleteRequest = MutableSharedFlow<IntentSender>(extraBufferCapacity = 1)
     val deleteRequest: SharedFlow<IntentSender> = _deleteRequest.asSharedFlow()
 
     internal var pendingDelete: List<Photo> = emptyList()

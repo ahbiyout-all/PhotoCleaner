@@ -234,7 +234,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            PhotoModeControls(state, ui, vm, visiblePhotos, allViewTitle) {
+            PhotoModeControls(state, ui, vm, visiblePhotos, visibleGroups, allViewTitle) {
                 if (state.scanning) {
                     vm.cancelScan()
                 } else {

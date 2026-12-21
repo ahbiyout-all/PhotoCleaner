@@ -88,6 +88,7 @@ internal fun PhotoModeControls(
     ui: PhotoScreenState,
     vm: PhotoViewModel,
     visiblePhotos: List<Photo>,
+    visibleGroups: List<Grouping.PhotoGroup<Photo>>,
     allViewTitle: String,
     onScanClick: () -> Unit
 ) {

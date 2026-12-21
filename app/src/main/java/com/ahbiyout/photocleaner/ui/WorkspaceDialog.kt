@@ -140,7 +140,7 @@ internal fun WorkspaceDialog(
                         }
                     }
                     item {
-                        OutlinedButton(onClick = { folderPicker.launch(null) }, enabled = !state.copyingToWorkspace) {
+                        OutlinedButton(onClick = onPickFolder, enabled = !state.copyingToWorkspace) {
                             Text("폴더 가져오기")
                         }
                     }
