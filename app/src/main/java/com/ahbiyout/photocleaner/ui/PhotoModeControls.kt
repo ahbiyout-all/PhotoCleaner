@@ -100,14 +100,7 @@ internal fun PhotoModeControls(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = {
-                            if (state.scanning) {
-                                vm.cancelScan()
-                            } else {
-                                ui.sequenceInfo = null
-                                permissionLauncher.launch(permissions)
-                            }
-                        },
+                        onClick = onScanClick,
                         enabled = !state.movingToTrash && !state.copyingToWorkspace,
                         modifier = Modifier.weight(1f)
                     ) {

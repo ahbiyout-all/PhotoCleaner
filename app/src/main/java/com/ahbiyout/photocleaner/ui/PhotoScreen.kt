@@ -288,7 +288,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 }
             }
 
-            PhotoFilterControls(state, ui, vm, visiblePhotos)
+            PhotoFilterControls(state, ui, vm, visiblePhotos, visibleGroups)
             PhotoActionBars(state, ui, vm, visiblePhotos, visibleGroups, hasActiveFilters)
             PhotoListContent(state, ui, vm, visibleGroups, visiblePhotos, hasActiveFilters, allViewTitle)
         }

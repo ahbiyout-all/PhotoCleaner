@@ -87,7 +87,8 @@ internal fun PhotoFilterControls(
     state: PhotoViewModel.UiState,
     ui: PhotoScreenState,
     vm: PhotoViewModel,
-    visiblePhotos: List<Photo>
+    visiblePhotos: List<Photo>,
+    visibleGroups: List<Grouping.PhotoGroup<Photo>>
 ) {
             if (state.mediaFilter == MediaFilter.VIDEOS) {
                 val videos = visiblePhotos.filter { it.mediaKind == MediaKind.VIDEO }
