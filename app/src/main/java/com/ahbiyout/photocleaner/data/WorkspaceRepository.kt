@@ -21,6 +21,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
 import java.util.UUID
 
 /** 임시 작업공간에 복사된 사진 한 장의 정보입니다. */
@@ -185,23 +187,27 @@ class WorkspaceRepository(context: Context) {
 
     /**
      * 작업공간 복사본을 갤러리에서 보이는 완료 폴더로 저장합니다.
-     * 사진은 Pictures/PhotoCleaner/완료작업, 동영상은 Movies/PhotoCleaner/완료작업 전용 폴더입니다.
+     * 날짜별·작업별로 구분해 사진은 Pictures/PhotoCleaner/완료작업/<날짜>/<작업-시각>,
+     * 동영상은 Movies/PhotoCleaner/완료작업/<날짜>/<작업-시각> 폴더에 저장합니다.
      * 작업공간 원본 복사본은 그대로 두며, 저장된 개수만 반환합니다.
      */
     suspend fun exportToOutputFolder(
         entries: List<WorkspaceEntry>,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): Int = withContext(Dispatchers.IO) {
+        val now = java.util.Date()
+        val dayFolder = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
+        val batchFolder = "작업-" + SimpleDateFormat("yyyyMMdd-HHmmss_SSS", Locale.US).format(now)
         var saved = 0
         entries.forEachIndexed { index, entry ->
-            saveCopyToOutputFolder(entry)
+            saveCopyToOutputFolder(entry, dayFolder, batchFolder)
             saved++
             onProgress(index + 1, entries.size)
         }
         saved
     }
 
-    private fun saveCopyToOutputFolder(entry: WorkspaceEntry) {
+    private fun saveCopyToOutputFolder(entry: WorkspaceEntry, dayFolder: String, batchFolder: String) {
         val source = File(entry.filePath)
         if (!source.exists()) {
             throw IllegalStateException("작업공간 파일이 없습니다: ${entry.fileName}")
@@ -220,9 +226,9 @@ class WorkspaceRepository(context: Context) {
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             }
             val relativePath = if (isVideo) {
-                "${Environment.DIRECTORY_MOVIES}/PhotoCleaner/완료작업"
+                "${Environment.DIRECTORY_MOVIES}/PhotoCleaner/완료작업/$dayFolder/$batchFolder"
             } else {
-                "${Environment.DIRECTORY_PICTURES}/PhotoCleaner/완료작업"
+                "${Environment.DIRECTORY_PICTURES}/PhotoCleaner/완료작업/$dayFolder/$batchFolder"
             }
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
@@ -248,7 +254,10 @@ class WorkspaceRepository(context: Context) {
             @Suppress("DEPRECATION")
             val baseDir = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
             @Suppress("DEPRECATION")
-            val dir = File(File(Environment.getExternalStoragePublicDirectory(baseDir), "PhotoCleaner"), "완료작업")
+            val dir = File(
+                File(File(Environment.getExternalStoragePublicDirectory(baseDir), "PhotoCleaner"), "완료작업"),
+                dayFolder
+            ).let { File(it, batchFolder) }
             if (!dir.exists()) dir.mkdirs()
             val target = uniqueFile(dir, displayName)
             try {

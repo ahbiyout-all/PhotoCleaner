@@ -155,7 +155,7 @@ internal fun PhotoViewModel.saveWorkspaceToOutputFolder(entries: List<WorkspaceE
         copyingToWorkspace = true,
         workspaceProgress = 0,
         workspaceTotal = entries.size,
-        workspaceMessage = "완료 폴더에 저장 중… (사진: Pictures/PhotoCleaner/완료작업, 동영상: Movies/PhotoCleaner/완료작업)",
+        workspaceMessage = "완료 폴더에 저장 중… (날짜/작업별 하위 폴더)",
         message = null
     )
     viewModelScope.launch {
@@ -168,7 +168,7 @@ internal fun PhotoViewModel.saveWorkspaceToOutputFolder(entries: List<WorkspaceE
             }
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
-                workspaceMessage = "완료 폴더에 ${saved}개를 저장했습니다. 작업공간 복사본은 그대로 있습니다.",
+                workspaceMessage = "완료 폴더의 날짜/작업별 폴더에 ${saved}개를 저장했습니다. 작업공간 복사본은 그대로 있습니다.",
                 message = "완료 폴더에 ${saved}개를 저장했습니다."
             )
         } catch (e: Exception) {
