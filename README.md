@@ -8,7 +8,7 @@ Android 기기에 저장된 사진을 **중복·유사 사진 기준으로 비�
 - 완전 중복 감지: 크기+부분 해시로 후보를 좁힌 뒤 전체 SHA-256 비교
 - 유사 사진 감지: 9x8 차분 해시(dHash) + 밴딩(청크 버킷) 연결 요소 묶기 (임계값 3/5/8/12 설정 가능, 전체 쌍 비교 없음)
 - 스캔 최적화: 캐시 재사용, 시스템 썸네일 해시, 4코어 병렬 처리, 배치 단위 진행률, 스캔 취소 가능
-- EXIF 분석: 카메라 모델, 촬영 시각, GPS 좌표, ISO, 조리개, 노출 (미리보기를 눌렀을 때만 읽음)
+- EXIF 분석: 카메라 모델, 촬영 시각, ISO, 조리개, 노출 (미리보기를 눌렀을 때만 읽음)
 - 그룹별 미리보기 → 사진 선택 → 확인 대화상자 → 휴지통 이동(최대 30일 보관)
 - Android 11(API 30)+에서는 `MediaStore.createDeleteRequest`로 시스템 삭제 확인 창 사용
 - 삭제한 사진은 앱 전용 휴지통에 보관(7/30/60일 선택) 후 자동 완전 삭제 (복원/완전 삭제/비우기/최근 이동 되돌리기 가능)
@@ -83,7 +83,6 @@ Android 클래스 없이 검증할 수 있도록 `Grouping`은 제네릭으로 �
 - Android 13: `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`
 - Android 12 이하: `READ_EXTERNAL_STORAGE` (최대 SDK 32)
 - Android 9 이하: `WRITE_EXTERNAL_STORAGE` (최대 SDK 28)
-- 사진 GPS EXIF(Android 10+): `ACCESS_MEDIA_LOCATION` — 거부되어도 나머지 EXIF/스캔은 정상 동작하며 위치만 표시되지 않습니다.
 
 ## 알려진 제한
 

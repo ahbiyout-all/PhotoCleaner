@@ -153,9 +153,6 @@ internal fun PhotoPreviewDialog(
                 Text("크기: ${formatBytes(photo.size)} · ${photo.width}x${photo.height}", style = MaterialTheme.typography.bodySmall)
                 exif.camera?.let { Text("카메라: $it", style = MaterialTheme.typography.bodySmall) }
                 exif.dateTime?.let { Text("촬영: $it", style = MaterialTheme.typography.bodySmall) }
-                if (exif.latitude != null && exif.longitude != null) {
-                    Text("위치: " + "%.6f, %.6f".format(exif.latitude, exif.longitude), style = MaterialTheme.typography.bodySmall)
-                }
                 exif.iso?.let { Text("ISO: $it", style = MaterialTheme.typography.bodySmall) }
                 if (photo.blurScore >= 0) {
                     Text("흐림 점수: %.0f (낮을수록 흐림)".format(photo.blurScore), style = MaterialTheme.typography.bodySmall)

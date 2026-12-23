@@ -47,8 +47,9 @@ object CacheCodec {
         entry.dHash.toString(),
         entry.exif.camera,
         entry.exif.dateTime,
-        entry.exif.latitude?.toString(),
-        entry.exif.longitude?.toString(),
+        // 구 캐시와의 필드 위치 호환을 위해 빈 슬롯 유지 (위치는 더 이상 저장하지 않음)
+        null,
+        null,
         entry.exif.iso,
         entry.exif.aperture,
         entry.exif.exposure,
@@ -64,11 +65,10 @@ object CacheCodec {
         val p = decode(raw)
         if (p.size < 12) return null
         return try {
+            // p[7], p[8]은 구 버전의 위도/경도 슬롯으로, 위치를 수집하지 않으므로 무시합니다.
             val exif = ExifInfo(
                 camera = p[5].ifBlank { null },
                 dateTime = p[6].ifBlank { null },
-                latitude = p[7].ifBlank { null }?.toDoubleOrNull(),
-                longitude = p[8].ifBlank { null }?.toDoubleOrNull(),
                 iso = p[9].ifBlank { null },
                 aperture = p[10].ifBlank { null },
                 exposure = p[11].ifBlank { null }

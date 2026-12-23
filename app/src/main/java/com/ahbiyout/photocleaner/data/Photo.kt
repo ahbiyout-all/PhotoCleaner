@@ -5,8 +5,6 @@ import android.net.Uri
 data class ExifInfo(
     val camera: String? = null,
     val dateTime: String? = null,
-    val latitude: Double? = null,
-    val longitude: Double? = null,
     val iso: String? = null,
     val aperture: String? = null,
     val exposure: String? = null

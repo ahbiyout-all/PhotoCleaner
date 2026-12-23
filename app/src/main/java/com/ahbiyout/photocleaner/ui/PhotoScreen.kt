@@ -88,23 +88,18 @@ fun PhotoScreen(vm: PhotoViewModel) {
     val state by vm.uiState.collectAsState()
     val ui = rememberPhotoScreenState()
 
-    // ACCESS_MEDIA_LOCATION은 사진 GPS EXIF용(Android 10+). 거부해도 스캔은 가능하므로
-    // 아래 granted 판정에서는 미디어 읽기 권한만 확인합니다.
     val permissions = when {
         Build.VERSION.SDK_INT >= 34 -> arrayOf(
             Manifest.permission.READ_MEDIA_IMAGES,
             Manifest.permission.READ_MEDIA_VIDEO,
-            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-            Manifest.permission.ACCESS_MEDIA_LOCATION
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
         )
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
             Manifest.permission.READ_MEDIA_IMAGES,
-            Manifest.permission.READ_MEDIA_VIDEO,
-            Manifest.permission.ACCESS_MEDIA_LOCATION
+            Manifest.permission.READ_MEDIA_VIDEO
         )
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> arrayOf(
-            Manifest.permission.READ_EXTERNAL_STORAGE,
-            Manifest.permission.ACCESS_MEDIA_LOCATION
+            Manifest.permission.READ_EXTERNAL_STORAGE
         )
         else -> arrayOf(
             Manifest.permission.READ_EXTERNAL_STORAGE,
@@ -124,7 +119,6 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 result[Manifest.permission.READ_MEDIA_VIDEO] == true ||
                 result[Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED] == true
         } else {
-            // ACCESS_MEDIA_LOCATION만 허용되고 미디어 읽기가 거부된 경우 스캔하지 않습니다.
             result[Manifest.permission.READ_MEDIA_IMAGES] == true ||
                 result[Manifest.permission.READ_MEDIA_VIDEO] == true ||
                 result[Manifest.permission.READ_EXTERNAL_STORAGE] == true
