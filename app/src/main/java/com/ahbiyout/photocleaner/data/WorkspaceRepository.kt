@@ -212,22 +212,41 @@ class WorkspaceRepository(context: Context) {
         val dayFolder = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
         val batchFolder = "작업-" + SimpleDateFormat("yyyyMMdd-HHmmss_SSS", Locale.US).format(now)
         var saved = 0
+        val usedNames = mutableSetOf<String>()
         entries.forEachIndexed { index, entry ->
             currentCoroutineContext().ensureActive()
-            saveCopyToOutputFolder(entry, dayFolder, batchFolder)
+            val baseName = File(entry.fileName).name.ifBlank { File(entry.filePath).name }
+            val displayName = uniqueDisplayName(baseName, usedNames)
+            saveCopyToOutputFolder(entry, dayFolder, batchFolder, displayName)
             saved++
             onProgress(index + 1, entries.size)
         }
         saved
     }
 
-    private suspend fun saveCopyToOutputFolder(entry: WorkspaceEntry, dayFolder: String, batchFolder: String) {
+    private fun uniqueDisplayName(displayName: String, usedNames: MutableSet<String>): String {
+        if (usedNames.add(displayName)) return displayName
+        val nameWithoutExt = displayName.substringBeforeLast('.', displayName)
+        val ext = displayName.substringAfterLast('.', "")
+        var counter = 1
+        while (true) {
+            val candidate = if (ext.isEmpty()) "${nameWithoutExt}_$counter" else "${nameWithoutExt}_$counter.$ext"
+            if (usedNames.add(candidate)) return candidate
+            counter++
+        }
+    }
+
+    private suspend fun saveCopyToOutputFolder(
+        entry: WorkspaceEntry,
+        dayFolder: String,
+        batchFolder: String,
+        displayName: String
+    ) {
         val source = File(entry.filePath)
         if (!source.exists()) {
             throw IllegalStateException("작업공간 파일이 없습니다: ${entry.fileName}")
         }
         val isVideo = entry.mediaKind == "VIDEO" || entry.mimeType.startsWith("video/")
-        val displayName = File(entry.fileName).name.ifBlank { source.name }
         val mimeType = entry.mimeType.ifBlank {
             MimeTypeMap.getSingleton().getMimeTypeFromExtension(
                 displayName.substringAfterLast('.', "").lowercase()

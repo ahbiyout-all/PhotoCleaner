@@ -59,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -253,10 +255,10 @@ internal fun WorkspaceDialog(
                                         }
                                     }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, Int.MIN_VALUE / 2) }, enabled = canReorderWorkspace && index > 0) { Text("⇈") }
-                                        TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, -1) }, enabled = canReorderWorkspace && index > 0) { Text("↑") }
-                                        TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, 1) }, enabled = canReorderWorkspace && index < workspaceEntries.lastIndex) { Text("↓") }
-                                        TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, Int.MAX_VALUE / 2) }, enabled = canReorderWorkspace && index < workspaceEntries.lastIndex) { Text("⇊") }
+                                        TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, Int.MIN_VALUE / 2) }, enabled = canReorderWorkspace && index > 0, modifier = Modifier.semantics { contentDescription = "맨 위로 이동" }) { Text("⇈") }
+                                        TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, -1) }, enabled = canReorderWorkspace && index > 0, modifier = Modifier.semantics { contentDescription = "한 칸 위로 이동" }) { Text("↑") }
+                                        TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, 1) }, enabled = canReorderWorkspace && index < workspaceEntries.lastIndex, modifier = Modifier.semantics { contentDescription = "한 칸 아래로 이동" }) { Text("↓") }
+                                        TextButton(onClick = { vm.moveWorkspaceEntry(entry.id, Int.MAX_VALUE / 2) }, enabled = canReorderWorkspace && index < workspaceEntries.lastIndex, modifier = Modifier.semantics { contentDescription = "맨 아래로 이동" }) { Text("⇊") }
                                     }
                                 }
                             }

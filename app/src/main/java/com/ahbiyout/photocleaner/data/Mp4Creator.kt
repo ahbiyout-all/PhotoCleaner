@@ -457,7 +457,8 @@ class Mp4Creator(private val context: Context) {
             return if (uri != null && pfd != null) {
                 MediaMuxer(pfd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             } else {
-                MediaMuxer(file!!.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                val targetFile = file ?: throw IllegalStateException("저장 위치를 만들 수 없습니다.")
+                MediaMuxer(targetFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             }
         }
 

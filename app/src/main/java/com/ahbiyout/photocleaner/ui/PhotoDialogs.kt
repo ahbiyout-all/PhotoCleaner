@@ -420,10 +420,11 @@ internal fun PhotoDialogs(
                             }
                         }
                     }
-                    if (state.bucket != null) {
-                        val excluded = state.bucket in state.excludedBuckets
-                        OutlinedButton(onClick = { vm.toggleExcludedBucket(state.bucket!!) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (excluded) "현재 앨범 제외 해제: ${state.bucket}" else "현재 앨범 제외: ${state.bucket}", maxLines = 1)
+                    val bucketName = state.bucket
+                    if (bucketName != null) {
+                        val excluded = bucketName in state.excludedBuckets
+                        OutlinedButton(onClick = { vm.toggleExcludedBucket(bucketName) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (excluded) "현재 앨범 제외 해제: $bucketName" else "현재 앨범 제외: $bucketName", maxLines = 1)
                         }
                     }
                     if (state.excludedBuckets.isNotEmpty()) {

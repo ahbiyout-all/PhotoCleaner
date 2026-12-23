@@ -57,7 +57,7 @@ class PhotoRepository(
         val entries = arrayOfNulls<CacheEntry>(total)
         val reusedFlags = BooleanArray(total)
         val done = AtomicInteger(0)
-        val workers = Dispatchers.IO.limitedParallelism(4)
+        val workers = Dispatchers.IO.limitedParallelism(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
         val stagePrefix = if (includeVideos) "해시 분석 중…" else "썸네일 해시 분석 중…"
         val stageSuffix = if (includeVideos) " (사진 ${images.size}장, 동영상 ${videos.size}개)" else ""
         onStage("$stagePrefix$stageSuffix")
@@ -76,9 +76,7 @@ class PhotoRepository(
                             (photo.mediaKind == MediaKind.VIDEO || (cached.dHash != 0L && cached.blurScore >= 0)) &&
                             (cached.sha256.isNotEmpty() || cached.partialHash.isNotEmpty())
                         if (reusable) reusedFlags[index] = true
-                        entries[index] = if (reusable) {
-                            cached!!
-                        } else {
+                        entries[index] = cached?.takeIf { reusable } ?: run {
                             if (photo.mediaKind == MediaKind.VIDEO) {
                                 val hashes = HashUtil.videoFrameHashes(resolver, photo.uri, photo.durationMs)
                                 CacheEntry(
@@ -117,7 +115,7 @@ class PhotoRepository(
 
         val candidatesForFullHash = photos.indices
             .filter { index -> entries[index]?.partialHash?.isNotEmpty() == true }
-            .groupBy { index -> photos[index].size to entries[index]!!.partialHash }
+            .groupBy { index -> photos[index].size to entries[index]?.partialHash.orEmpty() }
             .values
             .filter { it.size > 1 }
             .flatten()
@@ -132,7 +130,7 @@ class PhotoRepository(
                     currentCoroutineContext().ensureActive()
                     chunk.map { index ->
                         async(workers) {
-                            val entry = entries[index]!!
+                            val entry = entries[index] ?: return@async
                             entries[index] = entry.copy(
                                 sha256 = HashUtil.sha256(resolver, photos[index].uri)
                             )
@@ -148,12 +146,12 @@ class PhotoRepository(
 
         val cacheToSave = LinkedHashMap<String, CacheEntry>(total)
         photos.indices.forEach { index ->
-            cacheToSave[cacheKey(photos[index])] = entries[index]!!
+            entries[index]?.let { cacheToSave[cacheKey(photos[index])] = it }
         }
         store.writeCache(cacheToSave)
 
         val resultPhotos = photos.mapIndexed { index, photo ->
-            val entry = entries[index]!!
+            val entry = entries[index] ?: CacheEntry(size = photo.size, dateModified = photo.dateModified, sha256 = "")
             photo.copy(
                 sha256 = entry.sha256,
                 dHash = entry.dHash,
