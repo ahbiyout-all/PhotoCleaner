@@ -261,15 +261,25 @@ internal fun PhotoActionBars(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                 )
-                Text(
-                    when {
-                        state.copyingToWorkspace -> "작업공간으로 복사 중… $doneFrames/$totalFrames"
-                        state.movingToTrash -> "휴지통으로 이동 중… $doneFrames/$totalFrames"
-                        state.makingVideo -> "동영상 만드는 중… $doneFrames/$totalFrames 프레임"
-                        else -> "GIF 만드는 중… $doneFrames/$totalFrames 프레임"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        when {
+                            state.copyingToWorkspace -> "작업공간으로 복사 중… $doneFrames/$totalFrames"
+                            state.movingToTrash -> "휴지통으로 이동 중… $doneFrames/$totalFrames"
+                            state.makingVideo -> "동영상 만드는 중… $doneFrames/$totalFrames 프레임"
+                            else -> "GIF 만드는 중… $doneFrames/$totalFrames 프레임"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (state.makingGif || state.makingVideo) {
+                        TextButton(onClick = { vm.cancelCreation() }) { Text("중지") }
+                    } else if (state.copyingToWorkspace) {
+                        TextButton(onClick = { vm.cancelWorkspaceCopy() }) { Text("중지") }
+                    }
+                }
             }
 }

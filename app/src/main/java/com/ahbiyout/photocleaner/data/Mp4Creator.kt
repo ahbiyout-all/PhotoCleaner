@@ -45,7 +45,8 @@ class Mp4Creator(private val context: Context) {
     ): Mp4Result = withContext(Dispatchers.IO) {
         if (photos.isEmpty()) throw IllegalArgumentException("사진이 선택되지 않았습니다.")
 
-        val targets = photos.sortedBy { it.dateTaken }
+        // 순서는 호출자(ViewModel)가 결정합니다. 작업공간 순서를 그대로 유지하기 위함입니다.
+        val targets = photos
         val framesPerPhoto = (TOTAL_TARGET_FRAMES / targets.size).coerceIn(12, 48)
         val totalFrames = targets.size * framesPerPhoto
 

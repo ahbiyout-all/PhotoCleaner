@@ -270,9 +270,20 @@ internal fun WorkspaceDialog(
                         style = MaterialTheme.typography.bodySmall
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        Button(onClick = { vm.makeGif(targetWorkspaceEntries.map { it.toPhoto() }) }, enabled = !state.makingGif && !state.makingVideo && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("GIF 만들기") }
-                        Button(onClick = { vm.makeMp4(targetWorkspaceEntries.map { it.toPhoto() }) }, enabled = !state.makingVideo && !state.makingGif && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("MP4 만들기") }
+                        Button(onClick = { vm.makeGif(targetWorkspaceEntries.map { it.toPhoto() }, preserveOrder = true) }, enabled = !state.makingGif && !state.makingVideo && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("GIF 만들기") }
+                        Button(onClick = { vm.makeMp4(targetWorkspaceEntries.map { it.toPhoto() }, preserveOrder = true) }, enabled = !state.makingVideo && !state.makingGif && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("MP4 만들기") }
                         Button(onClick = { vm.saveWorkspaceToOutputFolder(targetWorkspaceEntries) }, enabled = !state.makingVideo && !state.makingGif && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("완료 폴더로 저장") }
+                    }
+                    if (state.makingGif || state.makingVideo) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                            Text(
+                                if (state.makingVideo) "동영상 만드는 중… ${state.videoProgress}/${state.videoTotal} 프레임"
+                                else "GIF 만드는 중… ${state.gifProgress}/${state.gifTotal} 프레임",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { vm.cancelCreation() }) { Text("중지") }
+                        }
                     }
                 }
             }
