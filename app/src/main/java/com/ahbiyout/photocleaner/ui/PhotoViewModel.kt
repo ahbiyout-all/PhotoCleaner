@@ -98,6 +98,7 @@ class PhotoViewModel(
     internal var pendingTrashEntries: List<TrashEntry> = emptyList()
     internal var lastCommittedTrashEntries: List<TrashEntry> = emptyList()
     private var scanJob: Job? = null
+    internal var workspaceCopyJob: Job? = null
 
     init {
         viewModelScope.launch {

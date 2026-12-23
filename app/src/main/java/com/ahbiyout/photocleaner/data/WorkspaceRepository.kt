@@ -11,7 +11,10 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +24,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
@@ -97,6 +102,7 @@ class WorkspaceRepository(context: Context) {
         val created = mutableListOf<WorkspaceEntry>()
         try {
             photos.forEachIndexed { index, photo ->
+                currentCoroutineContext().ensureActive()
                 val mime = runCatching { resolver.getType(photo.uri) }.getOrNull()
                     ?: guessMimeType(photo.name)
                 created += copyOne(
@@ -114,6 +120,9 @@ class WorkspaceRepository(context: Context) {
             }
             append(created)
             created
+        } catch (e: CancellationException) {
+            created.forEach { runCatching { File(it.filePath).delete() } }
+            throw e
         } catch (e: Exception) {
             created.forEach { runCatching { File(it.filePath).delete() } }
             throw e
@@ -132,6 +141,7 @@ class WorkspaceRepository(context: Context) {
         val created = mutableListOf<WorkspaceEntry>()
         try {
             documents.forEachIndexed { index, document ->
+                currentCoroutineContext().ensureActive()
                 val isVideo = document.mimeType.startsWith("video/")
                 created += copyOne(
                     uri = document.uri,
@@ -148,6 +158,9 @@ class WorkspaceRepository(context: Context) {
             }
             append(created)
             created
+        } catch (e: CancellationException) {
+            created.forEach { runCatching { File(it.filePath).delete() } }
+            throw e
         } catch (e: Exception) {
             created.forEach { runCatching { File(it.filePath).delete() } }
             throw e
@@ -200,6 +213,7 @@ class WorkspaceRepository(context: Context) {
         val batchFolder = "작업-" + SimpleDateFormat("yyyyMMdd-HHmmss_SSS", Locale.US).format(now)
         var saved = 0
         entries.forEachIndexed { index, entry ->
+            currentCoroutineContext().ensureActive()
             saveCopyToOutputFolder(entry, dayFolder, batchFolder)
             saved++
             onProgress(index + 1, entries.size)
@@ -207,7 +221,7 @@ class WorkspaceRepository(context: Context) {
         saved
     }
 
-    private fun saveCopyToOutputFolder(entry: WorkspaceEntry, dayFolder: String, batchFolder: String) {
+    private suspend fun saveCopyToOutputFolder(entry: WorkspaceEntry, dayFolder: String, batchFolder: String) {
         val source = File(entry.filePath)
         if (!source.exists()) {
             throw IllegalStateException("작업공간 파일이 없습니다: ${entry.fileName}")
@@ -240,12 +254,15 @@ class WorkspaceRepository(context: Context) {
                 ?: throw IllegalStateException("저장 위치를 만들 수 없습니다: $displayName")
             try {
                 resolver.openOutputStream(uri)?.use { output ->
-                    source.inputStream().use { input -> input.copyTo(output) }
+                    source.inputStream().use { input -> copyCancellable(input, output) }
                 } ?: throw IllegalStateException("파일을 열 수 없습니다: $displayName")
                 val done = ContentValues().apply {
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                 }
                 resolver.update(uri, done, null, null)
+            } catch (e: CancellationException) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw e
             } catch (e: Exception) {
                 runCatching { resolver.delete(uri, null, null) }
                 throw e
@@ -262,8 +279,11 @@ class WorkspaceRepository(context: Context) {
             val target = uniqueFile(dir, displayName)
             try {
                 source.inputStream().use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
+                    target.outputStream().use { output -> copyCancellable(input, output) }
                 }
+            } catch (e: CancellationException) {
+                runCatching { target.delete() }
+                throw e
             } catch (e: Exception) {
                 runCatching { target.delete() }
                 throw e
@@ -286,7 +306,18 @@ class WorkspaceRepository(context: Context) {
         }
     }
 
-    private fun copyOne(
+    /** 큰 파일 복사 중에도 취소할 수 있도록 청크마다 취소 여부를 확인합니다. */
+    private suspend fun copyCancellable(input: InputStream, output: OutputStream) {
+        val buffer = ByteArray(8 * 1024)
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val read = input.read(buffer)
+            if (read < 0) break
+            if (read > 0) output.write(buffer, 0, read)
+        }
+    }
+
+    private suspend fun copyOne(
         uri: Uri,
         fileName: String,
         mimeType: String,
@@ -301,7 +332,7 @@ class WorkspaceRepository(context: Context) {
         val file = File(workspaceDir, "${UUID.randomUUID()}.$ext")
         try {
             resolver.openInputStream(uri)?.use { input ->
-                file.outputStream().use { output -> input.copyTo(output) }
+                file.outputStream().use { output -> copyCancellable(input, output) }
             } ?: throw IllegalStateException("파일을 읽을 수 없습니다: $fileName")
         } catch (e: Exception) {
             runCatching { file.delete() }
