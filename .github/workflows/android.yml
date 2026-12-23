@@ -36,7 +36,7 @@ jobs:
       - name: Run unit tests
         run: |
           set +e
-          gradle testDebugUnitTest --no-daemon 2>&1 | tee /tmp/test-output.txt
+          ./gradlew testDebugUnitTest --no-daemon 2>&1 | tee /tmp/test-output.txt
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
             echo '--- 오류 라인을 GitHub 주석으로 남깁니다 ---'
@@ -57,11 +57,14 @@ jobs:
             app/build/test-results/
           if-no-files-found: ignore
 
+      - name: Run lint
+        run: ./gradlew lintDebug --no-daemon
+
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon
 
       - name: Build release AAB (unsigned unless signing secrets provided)
-        run: gradle bundleRelease --no-daemon
+        run: ./gradlew bundleRelease --no-daemon
 
       - name: Prepare named APK files
         run: |
