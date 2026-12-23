@@ -147,3 +147,38 @@ internal fun PhotoViewModel.moveWorkspaceEntry(entryId: String, delta: Int) {
     viewModelScope.launch { workspaceRepository.move(entryId, delta) }
 }
 
+/** 작업공간 복사본을 갤러리에서 보이는 완료 폴더로 저장합니다. */
+internal fun PhotoViewModel.saveWorkspaceToOutputFolder(entries: List<WorkspaceEntry>) {
+    if (entries.isEmpty() || _uiState.value.copyingToWorkspace) return
+    if (_uiState.value.makingGif || _uiState.value.makingVideo) return
+    _uiState.value = _uiState.value.copy(
+        copyingToWorkspace = true,
+        workspaceProgress = 0,
+        workspaceTotal = entries.size,
+        workspaceMessage = "완료 폴더에 저장 중… (사진: Pictures/PhotoCleaner, 동영상: Movies/PhotoCleaner)",
+        message = null
+    )
+    viewModelScope.launch {
+        try {
+            val saved = workspaceRepository.exportToOutputFolder(entries) { done, total ->
+                _uiState.value = _uiState.value.copy(
+                    workspaceProgress = done,
+                    workspaceTotal = total
+                )
+            }
+            _uiState.value = _uiState.value.copy(
+                copyingToWorkspace = false,
+                workspaceMessage = "완료 폴더에 ${saved}개를 저장했습니다. 작업공간 복사본은 그대로 있습니다.",
+                message = "완료 폴더에 ${saved}개를 저장했습니다."
+            )
+        } catch (e: Exception) {
+            val done = _uiState.value.workspaceProgress
+            _uiState.value = _uiState.value.copy(
+                copyingToWorkspace = false,
+                workspaceMessage = "완료 폴더 저장 실패 (저장된 ${done}개 이전 항목은 유지됨): ${e.message}",
+                message = "완료 폴더 저장에 실패했습니다: ${e.message}"
+            )
+        }
+    }
+}
+

@@ -124,7 +124,7 @@ internal fun WorkspaceDialog(
                     TextButton(onClick = { ui.showWorkspace = false }) { Text("닫기") }
                 }
                 Text(
-                    "원본은 그대로 두고 복사본으로 작업합니다. 항목 선택 후 GIF/MP4를 만들 수 있고, ⇈↑↓⇊로 순서를 조정할 수 있습니다.",
+                    "원본은 그대로 두고 복사본으로 작업합니다. 항목 선택 후 GIF/MP4를 만들거나 완료 폴더로 저장할 수 있고, ⇈↑↓⇊로 순서를 조정할 수 있습니다.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(8.dp))
@@ -269,6 +269,7 @@ internal fun WorkspaceDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         Button(onClick = { vm.makeGif(targetWorkspaceEntries.map { it.toPhoto() }) }, enabled = !state.makingGif && !state.makingVideo && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("GIF 만들기") }
                         Button(onClick = { vm.makeMp4(targetWorkspaceEntries.map { it.toPhoto() }) }, enabled = !state.makingVideo && !state.makingGif && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("MP4 만들기") }
+                        Button(onClick = { vm.saveWorkspaceToOutputFolder(targetWorkspaceEntries) }, enabled = !state.makingVideo && !state.makingGif && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("완료 폴더로 저장") }
                     }
                 }
             }

@@ -1,10 +1,16 @@
 package com.ahbiyout.photocleaner.data
 
 import android.content.ContentResolver
+import android.content.ContentValues
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -174,6 +180,100 @@ class WorkspaceRepository(context: Context) {
             _entries.value.forEach { runCatching { File(it.filePath).delete() } }
             writeIndex(emptyList())
             _entries.value = emptyList()
+        }
+    }
+
+    /**
+     * 작업공간 복사본을 갤러리에서 보이는 완료 폴더로 저장합니다.
+     * 사진은 Pictures/PhotoCleaner, 동영상은 Movies/PhotoCleaner(GIF/MP4 결과물과 같은 폴더)입니다.
+     * 작업공간 원본 복사본은 그대로 두며, 저장된 개수만 반환합니다.
+     */
+    suspend fun exportToOutputFolder(
+        entries: List<WorkspaceEntry>,
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): Int = withContext(Dispatchers.IO) {
+        var saved = 0
+        entries.forEachIndexed { index, entry ->
+            saveCopyToOutputFolder(entry)
+            saved++
+            onProgress(index + 1, entries.size)
+        }
+        saved
+    }
+
+    private fun saveCopyToOutputFolder(entry: WorkspaceEntry) {
+        val source = File(entry.filePath)
+        if (!source.exists()) {
+            throw IllegalStateException("작업공간 파일이 없습니다: ${entry.fileName}")
+        }
+        val isVideo = entry.mediaKind == "VIDEO" || entry.mimeType.startsWith("video/")
+        val displayName = File(entry.fileName).name.ifBlank { source.name }
+        val mimeType = entry.mimeType.ifBlank {
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                displayName.substringAfterLast('.', "").lowercase()
+            ) ?: if (isVideo) "video/mp4" else "image/jpeg"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val collection = if (isVideo) {
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            } else {
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            }
+            val relativePath = if (isVideo) {
+                "${Environment.DIRECTORY_MOVIES}/PhotoCleaner"
+            } else {
+                "${Environment.DIRECTORY_PICTURES}/PhotoCleaner"
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(collection, values)
+                ?: throw IllegalStateException("저장 위치를 만들 수 없습니다: $displayName")
+            try {
+                resolver.openOutputStream(uri)?.use { output ->
+                    source.inputStream().use { input -> input.copyTo(output) }
+                } ?: throw IllegalStateException("파일을 열 수 없습니다: $displayName")
+                val done = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                resolver.update(uri, done, null, null)
+            } catch (e: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw e
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            val baseDir = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
+            @Suppress("DEPRECATION")
+            val dir = File(Environment.getExternalStoragePublicDirectory(baseDir), "PhotoCleaner")
+            if (!dir.exists()) dir.mkdirs()
+            val target = uniqueFile(dir, displayName)
+            try {
+                source.inputStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            } catch (e: Exception) {
+                runCatching { target.delete() }
+                throw e
+            }
+            MediaScannerConnection.scanFile(appContext, arrayOf(target.absolutePath), arrayOf(mimeType), null)
+        }
+    }
+
+    private fun uniqueFile(dir: File, displayName: String): File {
+        var candidate = File(dir, displayName)
+        if (!candidate.exists()) return candidate
+        val nameWithoutExt = displayName.substringBeforeLast('.', displayName)
+        val ext = displayName.substringAfterLast('.', "")
+        var counter = 1
+        while (true) {
+            val name = if (ext.isEmpty()) "${nameWithoutExt}_$counter" else "${nameWithoutExt}_$counter.$ext"
+            candidate = File(dir, name)
+            if (!candidate.exists()) return candidate
+            counter++
         }
     }
 
