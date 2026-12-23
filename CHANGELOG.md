@@ -3,7 +3,7 @@
 ## 1.1.1 (2026-12-23)
 - 화면·뷰모델 코드 분할: 필터/정렬 로직과 다이얼로그·작업공간·미리보기 UI를 책임별 파일로 분리 (동작 변경 없음)
 - 개인정보처리방침 정합성 수정: 위치 권한(`ACCESS_MEDIA_LOCATION`) 요청을 중단하고 GPS EXIF 수집·표시·캐시 저장을 제거 (1.1.0의 GPS 지원 항목 정정)
-- 임시 작업공간에서 선택/전체 복사본을 완료 폴더(`Pictures/PhotoCleaner`·`Movies/PhotoCleaner`)로 저장하는 기능 추가
+- 임시 작업공간에서 선택/전체 복사본을 전용 완료 폴더(`Pictures/PhotoCleaner/완료작업`·`Movies/PhotoCleaner/완료작업`)로 저장하는 기능 추가
 
 ## 1.1.0 (2026-12-18)
 - 동영상 형식 필터/정렬: MP4·3GP·MKV·MOV·WebM·AVI·TS·WMV·기타, 형식순 정렬, 형식별 개수·용량 표시

@@ -185,7 +185,7 @@ class WorkspaceRepository(context: Context) {
 
     /**
      * 작업공간 복사본을 갤러리에서 보이는 완료 폴더로 저장합니다.
-     * 사진은 Pictures/PhotoCleaner, 동영상은 Movies/PhotoCleaner(GIF/MP4 결과물과 같은 폴더)입니다.
+     * 사진은 Pictures/PhotoCleaner/완료작업, 동영상은 Movies/PhotoCleaner/완료작업 전용 폴더입니다.
      * 작업공간 원본 복사본은 그대로 두며, 저장된 개수만 반환합니다.
      */
     suspend fun exportToOutputFolder(
@@ -220,9 +220,9 @@ class WorkspaceRepository(context: Context) {
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             }
             val relativePath = if (isVideo) {
-                "${Environment.DIRECTORY_MOVIES}/PhotoCleaner"
+                "${Environment.DIRECTORY_MOVIES}/PhotoCleaner/완료작업"
             } else {
-                "${Environment.DIRECTORY_PICTURES}/PhotoCleaner"
+                "${Environment.DIRECTORY_PICTURES}/PhotoCleaner/완료작업"
             }
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
@@ -248,7 +248,7 @@ class WorkspaceRepository(context: Context) {
             @Suppress("DEPRECATION")
             val baseDir = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
             @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(baseDir), "PhotoCleaner")
+            val dir = File(File(Environment.getExternalStoragePublicDirectory(baseDir), "PhotoCleaner"), "완료작업")
             if (!dir.exists()) dir.mkdirs()
             val target = uniqueFile(dir, displayName)
             try {

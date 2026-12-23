@@ -155,7 +155,7 @@ internal fun PhotoViewModel.saveWorkspaceToOutputFolder(entries: List<WorkspaceE
         copyingToWorkspace = true,
         workspaceProgress = 0,
         workspaceTotal = entries.size,
-        workspaceMessage = "완료 폴더에 저장 중… (사진: Pictures/PhotoCleaner, 동영상: Movies/PhotoCleaner)",
+        workspaceMessage = "완료 폴더에 저장 중… (사진: Pictures/PhotoCleaner/완료작업, 동영상: Movies/PhotoCleaner/완료작업)",
         message = null
     )
     viewModelScope.launch {
