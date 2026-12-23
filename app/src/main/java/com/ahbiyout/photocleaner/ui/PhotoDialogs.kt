@@ -481,7 +481,12 @@ internal fun PhotoDialogs(
             try {
                 @Suppress("DEPRECATION")
                 val info = context.packageManager.getPackageInfo(context.packageName, 0)
-                "${info.versionName ?: "-"} (${info.longVersionCode})"
+                val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    info.longVersionCode
+                } else {
+                    info.versionCode.toLong()
+                }
+                "${info.versionName ?: "-"} ($versionCode)"
             } catch (e: Exception) {
                 "-"
             }

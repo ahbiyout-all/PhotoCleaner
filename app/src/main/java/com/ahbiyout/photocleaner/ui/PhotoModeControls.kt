@@ -92,122 +92,122 @@ internal fun PhotoModeControls(
     onScanClick: () -> Unit
 ) {
     val context = LocalContext.current
-            if (ui.controlsExpanded) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onScanClick,
-                        enabled = !state.movingToTrash && !state.copyingToWorkspace,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(if (state.scanning) "스캔 취소" else "스캔 시작", maxLines = 1)
+    if (ui.controlsExpanded) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = onScanClick,
+                enabled = !state.movingToTrash && !state.copyingToWorkspace,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (state.scanning) "스캔 취소" else "스캔 시작", maxLines = 1)
+            }
+            OutlinedButton(
+                onClick = {
+                    // 연속 촬영은 사진만 대상으로 합니다 (동영상은 프레임 해시라 오탐 가능).
+                    val found = Grouping.findSequences(
+                        visiblePhotos.filter { it.mediaKind == MediaKind.IMAGE },
+                        { it.dateTaken },
+                        { it.dHash }
+                    )
+                    if (found.isEmpty()) {
+                        Toast.makeText(context, "연속 촬영 묶음을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        ui.sequenceChoices = found
+                        ui.checkedSequences = emptySet()
+                        ui.showSequences = true
                     }
-                    OutlinedButton(
-                        onClick = {
-                            // 연속 촬영은 사진만 대상으로 합니다 (동영상은 프레임 해시라 오탐 가능).
-                            val found = Grouping.findSequences(
-                                visiblePhotos.filter { it.mediaKind == MediaKind.IMAGE },
-                                { it.dateTaken },
-                                { it.dHash }
-                            )
-                            if (found.isEmpty()) {
-                                Toast.makeText(context, "연속 촬영 묶음을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
-                            } else {
-                                ui.sequenceChoices = found
-                                ui.checkedSequences = emptySet()
-                                ui.showSequences = true
-                            }
-                        },
-                        enabled = !state.scanning && !state.movingToTrash && !state.copyingToWorkspace && visiblePhotos.isNotEmpty(),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("연속 사진 찾기", maxLines = 1)
-                    }
-                }
+                },
+                enabled = !state.scanning && !state.movingToTrash && !state.copyingToWorkspace && visiblePhotos.isNotEmpty(),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("연속 사진 찾기", maxLines = 1)
+            }
+        }
 
-                ui.sequenceInfo?.let { info ->
+        ui.sequenceInfo?.let { info ->
+            Text(
+                text = info,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
+    } else {
+        // 접힌 상태: 최소 정보만 표시
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            item {
+                FilterChip(
+                    selected = state.mediaFilter == MediaFilter.PHOTOS,
+                    onClick = {
+                        ui.showSelectedOnly = false
+                        vm.showAllPhotosMode()
+                    },
+                    label = { Text("사진", style = MaterialTheme.typography.bodySmall) }
+                )
+            }
+            item {
+                FilterChip(
+                    selected = state.mediaFilter == MediaFilter.VIDEOS,
+                    onClick = { ui.showSelectedOnly = false; vm.enterVideoCleanupMode() },
+                    label = { Text("동영상", style = MaterialTheme.typography.bodySmall) }
+                )
+            }
+            item {
+                FilterChip(
+                    selected = state.mediaFilter == MediaFilter.ALL,
+                    onClick = {
+                        ui.showSelectedOnly = false
+                        vm.showAllMediaMode()
+                    },
+                    label = { Text("전체 미디어", style = MaterialTheme.typography.bodySmall) }
+                )
+            }
+            item {
+                Text(
+                    text = if (state.showAllPhotos) "${allViewTitle} ${visiblePhotos.size}개" else "그룹 ${visibleGroups.size}개",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+            if (state.scanning) {
+                item {
                     Text(
-                        text = info,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        "분석 중 ${state.progress}/${state.total}",
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
-            } else {
-                // 접힌 상태: 최소 정보만 표시
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    item {
-                        FilterChip(
-                            selected = state.mediaFilter == MediaFilter.PHOTOS,
-                            onClick = {
-                                ui.showSelectedOnly = false
-                                vm.showAllPhotosMode()
-                            },
-                            label = { Text("사진", style = MaterialTheme.typography.bodySmall) }
-                        )
-                    }
-                    item {
-                        FilterChip(
-                            selected = state.mediaFilter == MediaFilter.VIDEOS,
-                            onClick = { ui.showSelectedOnly = false; vm.enterVideoCleanupMode() },
-                            label = { Text("동영상", style = MaterialTheme.typography.bodySmall) }
-                        )
-                    }
-                    item {
-                        FilterChip(
-                            selected = state.mediaFilter == MediaFilter.ALL,
-                            onClick = {
-                                ui.showSelectedOnly = false
-                                vm.showAllMediaMode()
-                            },
-                            label = { Text("전체 미디어", style = MaterialTheme.typography.bodySmall) }
-                        )
-                    }
-                    item {
-                        Text(
-                            text = if (state.showAllPhotos) "${allViewTitle} ${visiblePhotos.size}개" else "그룹 ${visibleGroups.size}개",
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(start = 4.dp)
-                        )
-                    }
-                    if (state.scanning) {
-                        item {
-                            Text(
-                                "분석 중 ${state.progress}/${state.total}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                    item {
-                        TextButton(onClick = { vm.refreshTrash(); ui.showTrash = true }) {
-                            Text("휴지통 ${state.trashEntries.size}", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    item {
-                        TextButton(onClick = { vm.refreshWorkspace(); ui.showWorkspace = true }) {
-                            Text("작업공간 ${state.workspaceEntries.size}", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    item {
-                        TextButton(onClick = { ui.showReset = true }) {
-                            Text("초기화", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    item {
-                        TextButton(onClick = { ui.showPrivacy = true }) {
-                            Text("안내", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
+            }
+            item {
+                TextButton(onClick = { vm.refreshTrash(); ui.showTrash = true }) {
+                    Text("휴지통 ${state.trashEntries.size}", style = MaterialTheme.typography.bodySmall)
                 }
             }
+            item {
+                TextButton(onClick = { vm.refreshWorkspace(); ui.showWorkspace = true }) {
+                    Text("작업공간 ${state.workspaceEntries.size}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            item {
+                TextButton(onClick = { ui.showReset = true }) {
+                    Text("초기화", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            item {
+                TextButton(onClick = { ui.showPrivacy = true }) {
+                    Text("안내", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
 }
