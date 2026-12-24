@@ -99,7 +99,7 @@ internal fun PhotoActionBars(
                 ) {
                     item {
                         Text(
-                            "선택 ${ui.selected.size}장",
+                            stringResource(R.string.selected_count, ui.selected.size),
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(start = 4.dp, end = 4.dp)
                         )
@@ -108,21 +108,21 @@ internal fun PhotoActionBars(
                         TextButton(onClick = {
                             ui.selected = if (state.showAllPhotos) visiblePhotos.toSet()
                             else visibleGroups.flatMap { it.items }.toSet()
-                        }) { Text(if (hasActiveFilters) "보이는 항목 전체 선택" else "전체 선택") }
+                        }) { Text(stringResource(if (hasActiveFilters) R.string.action_select_all_visible else R.string.action_select_all)) }
                     }
                     if (state.videoFormatFilter != VideoFormatFilter.ALL) {
                         item {
                             TextButton(onClick = {
                                 val pool = if (state.showAllPhotos) visiblePhotos else visibleGroups.flatMap { it.items }
                                 ui.selected = ui.selected + pool.filter { it.mediaKind == MediaKind.VIDEO && videoFormatOf(it) == state.videoFormatFilter }.toSet()
-                            }) { Text("${state.videoFormatFilter.label}만 선택") }
+                            }) { Text(stringResource(R.string.action_select_only_format, state.videoFormatFilter.label)) }
                         }
                         item {
                             TextButton(onClick = {
                                 val pool = if (state.showAllPhotos) visiblePhotos else visibleGroups.flatMap { it.items }
                                 val fmtSet = pool.filter { it.mediaKind == MediaKind.VIDEO && videoFormatOf(it) == state.videoFormatFilter }.toSet()
                                 ui.selected = ui.selected - fmtSet
-                            }) { Text("${state.videoFormatFilter.label} 해제") }
+                            }) { Text(stringResource(R.string.action_clear_format, state.videoFormatFilter.label)) }
                         }
                     }
                     if (!state.showAllPhotos && visibleGroups.isNotEmpty()) {
@@ -162,7 +162,7 @@ internal fun PhotoActionBars(
                     if (state.lastTrashBatchCount > 0) {
                         item {
                             TextButton(onClick = { vm.undoLastTrashMove() }) {
-                                Text("되돌리기(${state.lastTrashBatchCount})")
+                                Text(stringResource(R.string.action_undo_count, state.lastTrashBatchCount))
                             }
                         }
                     }
@@ -179,7 +179,7 @@ internal fun PhotoActionBars(
                     onClick = { vm.refreshWorkspace(); ui.showWorkspace = true },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("작업공간 열기 (${state.workspaceEntries.size})", maxLines = 1)
+                    Text(stringResource(R.string.action_open_workspace_count, state.workspaceEntries.size), maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = {
@@ -194,9 +194,9 @@ internal fun PhotoActionBars(
                 ) {
                     Text(
                         when {
-                            ui.selected.isNotEmpty() -> "선택→작업공간 (${ui.selected.size})"
-                            state.bucket != null -> "앨범→작업공간"
-                            else -> "작업공간 만들기"
+                            ui.selected.isNotEmpty() -> stringResource(R.string.action_workspace_from_selection, ui.selected.size)
+                            state.bucket != null -> stringResource(R.string.action_workspace_from_album)
+                            else -> stringResource(R.string.action_create_workspace)
                         },
                         maxLines = 1
                     )
@@ -215,14 +215,14 @@ internal fun PhotoActionBars(
                         enabled = !state.makingGif && !state.makingVideo && !state.scanning && !state.movingToTrash && !state.copyingToWorkspace,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (state.makingGif) "GIF 만드는 중…" else "GIF 만들기", maxLines = 1)
+                        Text(stringResource(if (state.makingGif) R.string.action_making_gif else R.string.action_make_gif), maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = { vm.makeMp4(ui.selected.toList()) },
                         enabled = !state.makingVideo && !state.makingGif && !state.scanning && !state.movingToTrash && !state.copyingToWorkspace,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (state.makingVideo) "MP4 만드는 중…" else "MP4 만들기", maxLines = 1)
+                        Text(stringResource(if (state.makingVideo) R.string.action_making_mp4 else R.string.action_make_mp4), maxLines = 1)
                     }
                     Button(
                         onClick = { ui.confirmDelete = true },
@@ -232,7 +232,7 @@ internal fun PhotoActionBars(
                         ),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("휴지통(${ui.selected.size})", maxLines = 1)
+                        Text(stringResource(R.string.action_trash_count, ui.selected.size), maxLines = 1)
                     }
                 }
             }
@@ -268,10 +268,10 @@ internal fun PhotoActionBars(
                 ) {
                     Text(
                         when {
-                            state.copyingToWorkspace -> "작업공간으로 복사 중… $doneFrames/$totalFrames"
-                            state.movingToTrash -> "휴지통으로 이동 중… $doneFrames/$totalFrames"
-                            state.makingVideo -> "동영상 만드는 중… $doneFrames/$totalFrames 프레임"
-                            else -> "GIF 만드는 중… $doneFrames/$totalFrames 프레임"
+                            state.copyingToWorkspace -> stringResource(R.string.progress_copying_workspace, doneFrames, totalFrames)
+                            state.movingToTrash -> stringResource(R.string.progress_moving_trash, doneFrames, totalFrames)
+                            state.makingVideo -> stringResource(R.string.progress_making_video_frames, doneFrames, totalFrames)
+                            else -> stringResource(R.string.progress_making_gif_frames, doneFrames, totalFrames)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f)

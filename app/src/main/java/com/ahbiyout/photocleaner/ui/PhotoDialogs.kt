@@ -44,29 +44,28 @@ internal fun PhotoDialogs(
         val photoCount = ui.selected.count { it.mediaKind == MediaKind.IMAGE }
         val videoCount = ui.selected.count { it.mediaKind == MediaKind.VIDEO }
         val kindText = when {
-            photoCount > 0 && videoCount > 0 -> "사진 ${photoCount}장, 동영상 ${videoCount}개"
-            videoCount > 0 -> "동영상 ${videoCount}개"
-            else -> "사진 ${photoCount}장"
+            photoCount > 0 && videoCount > 0 -> stringResource(R.string.media_count_mixed, photoCount, videoCount)
+            videoCount > 0 -> stringResource(R.string.media_count_videos, videoCount)
+            else -> stringResource(R.string.media_count_photos, photoCount)
         }
         val formatBreakdown = ui.selected
             .filter { it.mediaKind == MediaKind.VIDEO }
             .groupBy { videoFormatOf(it) }
             .entries
             .sortedByDescending { it.value.size }
-            .joinToString(" · ") { (fmt, list) -> "${fmt.label} ${list.size}개 ${formatBytes(list.sumOf { it.size })}" }
+            .joinToString(" · ") { (fmt, list) -> context.getString(R.string.video_format_breakdown_item, fmt.label, list.size, formatBytes(list.sumOf { it.size })) }
         AlertDialog(
             onDismissRequest = { ui.confirmDelete = false },
             title = { Text(stringResource(R.string.action_move_to_trash)) },
             text = {
                 Column {
                     Text(
-                        "선택한 항목 ${ui.selected.size}개 ($kindText, ${formatBytes(deleteSize)})을 휴지통으로 옮길까요?\n" +
-                            "${state.trashRetentionDays}일 동안 보관된 뒤 자동으로 완전 삭제됩니다. 그동안 복원할 수 있습니다."
+                        stringResource(R.string.confirm_trash_move_message, ui.selected.size, kindText, formatBytes(deleteSize), state.trashRetentionDays)
                     )
                     if (formatBreakdown.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "동영상 형식: $formatBreakdown",
+                            stringResource(R.string.video_format_breakdown, formatBreakdown),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -103,7 +102,7 @@ internal fun PhotoDialogs(
                         Text(stringResource(R.string.settings_include_videos), style = MaterialTheme.typography.bodySmall)
                     }
                     Text(stringResource(R.string.settings_include_videos_hint), style = MaterialTheme.typography.bodySmall)
-                    Text("유사도 임계값: ${state.similarityThreshold} (낮을수록 엄격)", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_similarity_threshold, state.similarityThreshold), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(3, 5, 8, 12).forEach { v ->
                             OutlinedButton(onClick = { vm.setSimilarityThreshold(v) }, enabled = !state.scanning) {
@@ -111,11 +110,11 @@ internal fun PhotoDialogs(
                             }
                         }
                     }
-                    Text("휴지통 보관 기간: ${state.trashRetentionDays}일", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_trash_retention, state.trashRetentionDays), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(7, 30, 60).forEach { d ->
                             OutlinedButton(onClick = { vm.setTrashRetentionDays(d) }) {
-                                Text("${d}일", maxLines = 1)
+                                Text(stringResource(R.string.label_days_count, d), maxLines = 1)
                             }
                         }
                     }
@@ -123,11 +122,11 @@ internal fun PhotoDialogs(
                     if (bucketName != null) {
                         val excluded = bucketName in state.excludedBuckets
                         OutlinedButton(onClick = { vm.toggleExcludedBucket(bucketName) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (excluded) "현재 앨범 제외 해제: $bucketName" else "현재 앨범 제외: $bucketName", maxLines = 1)
+                            Text(stringResource(if (excluded) R.string.action_unexclude_current_bucket else R.string.action_exclude_current_bucket, bucketName), maxLines = 1)
                         }
                     }
                     if (state.excludedBuckets.isNotEmpty()) {
-                        Text("제외된 앨범: ${state.excludedBuckets.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.settings_excluded_buckets, state.excludedBuckets.joinToString()), style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = { vm.clearExcludedBuckets() }, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.action_clear_excluded_buckets))
                         }
@@ -138,10 +137,10 @@ internal fun PhotoDialogs(
                             val report = vm.buildCleanupReport()
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "PhotoCleaner 정리 리포트")
+                                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.report_title))
                                 putExtra(Intent.EXTRA_TEXT, report)
                             }
-                            context.startActivity(Intent.createChooser(intent, "정리 리포트 공유"))
+                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.report_share_chooser)))
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(stringResource(R.string.action_share_report_text)) }
@@ -150,17 +149,17 @@ internal fun PhotoDialogs(
                             val csv = vm.buildCleanupCsv()
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/csv"
-                                putExtra(Intent.EXTRA_SUBJECT, "PhotoCleaner 정리 리포트 CSV")
+                                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.report_csv_title))
                                 putExtra(Intent.EXTRA_TEXT, csv)
                             }
-                            context.startActivity(Intent.createChooser(intent, "정리 리포트 공유(CSV)"))
+                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.report_csv_share_chooser)))
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(stringResource(R.string.action_share_report_csv)) }
                     OutlinedButton(
                         onClick = { ui.showIssues = true },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("최근 오류 기록 보기 (${state.issueLog.size})") }
+                    ) { Text(stringResource(R.string.action_view_issue_log_count, state.issueLog.size)) }
                     Text(stringResource(R.string.reset_hint),
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -201,16 +200,7 @@ internal fun PhotoDialogs(
                 LazyColumn {
                     item {
                         Text(
-                            "앱 버전: $versionText\n패키지: ${context.packageName}\n\n" +
-                            "• 이 앱은 사진/동영상 정리를 위해 미디어 읽기 권한을 사용합니다.\n" +
-                            "• 기본적으로 사진/동영상을 외부 서버로 업로드하지 않습니다(기기 내 처리).\n" +
-                            "• 스캔 캐시/설정/삭제 기록/휴지통·작업공간 인덱스는 앱 내부에 저장됩니다.\n" +
-                            "• 휴지통/작업공간은 원본 보호를 위해 앱 내부 저장소에 복사본을 보관할 수 있습니다(앱 삭제 시 함께 삭제될 수 있음).\n" +
-                            "• GIF는 Pictures/PhotoCleaner, MP4는 Movies/PhotoCleaner에 저장됩니다.\n" +
-                            "• 정리 리포트/오류 기록은 공유 시트로 내보내며, 사용자가 선택한 앱에 전달됩니다.\n" +
-                            "• 오류 기록(최근 50건, 경로/URI 마스킹)은 기기 내부에만 저장되며 언제든 비울 수 있습니다.\n" +
-                            "• 클라우드 자동 백업은 사용하지 않습니다.\n\n" +
-                            "Play 스토어 출시 전에는 개인정보처리방침/데이터 보안 문서를 실제 배포 내용에 맞게 최종 확인하세요.",
+                            stringResource(R.string.info_privacy_body, versionText, context.packageName),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }

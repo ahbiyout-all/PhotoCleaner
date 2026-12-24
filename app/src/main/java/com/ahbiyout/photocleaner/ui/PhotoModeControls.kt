@@ -106,7 +106,7 @@ internal fun PhotoModeControls(
                 enabled = !state.movingToTrash && !state.copyingToWorkspace,
                 modifier = Modifier.weight(1f)
             ) {
-                Text(if (state.scanning) "스캔 취소" else "스캔 시작", maxLines = 1)
+                Text(stringResource(if (state.scanning) R.string.action_cancel_scan else R.string.action_start_scan), maxLines = 1)
             }
             OutlinedButton(
                 onClick = {
@@ -117,7 +117,7 @@ internal fun PhotoModeControls(
                         { it.dHash }
                     )
                     if (found.isEmpty()) {
-                        Toast.makeText(context, "연속 촬영 묶음을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.msg_no_sequences), Toast.LENGTH_SHORT).show()
                     } else {
                         ui.sequenceChoices = found
                         ui.checkedSequences = emptySet()
@@ -153,7 +153,7 @@ internal fun PhotoModeControls(
                     enabled = !state.movingToTrash && !state.copyingToWorkspace,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (state.scanning) "스캔 취소" else "스캔 시작", maxLines = 1)
+                    Text(stringResource(if (state.scanning) R.string.action_cancel_scan else R.string.action_start_scan), maxLines = 1)
                 }
             }
         }
@@ -193,7 +193,7 @@ internal fun PhotoModeControls(
             }
             item {
                 Text(
-                    text = if (state.showAllPhotos) "${allViewTitle} ${visiblePhotos.size}개" else "그룹 ${visibleGroups.size}개",
+                    text = if (state.showAllPhotos) stringResource(R.string.all_view_count, allViewTitle, visiblePhotos.size) else stringResource(R.string.group_count, visibleGroups.size),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(start = 4.dp)
                 )
@@ -201,19 +201,19 @@ internal fun PhotoModeControls(
             if (state.scanning) {
                 item {
                     Text(
-                        "분석 중 ${state.progress}/${state.total}",
+                        stringResource(R.string.scan_progress, state.progress, state.total),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
             item {
                 TextButton(onClick = { vm.refreshTrash(); ui.showTrash = true }) {
-                    Text("휴지통 ${state.trashEntries.size}", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.label_trash_count, state.trashEntries.size), style = MaterialTheme.typography.bodySmall)
                 }
             }
             item {
                 TextButton(onClick = { vm.refreshWorkspace(); ui.showWorkspace = true }) {
-                    Text("작업공간 ${state.workspaceEntries.size}", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.label_workspace_count, state.workspaceEntries.size), style = MaterialTheme.typography.bodySmall)
                 }
             }
             item {

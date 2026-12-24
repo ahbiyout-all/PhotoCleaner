@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
@@ -51,14 +52,14 @@ internal fun PhotoReviewDialog(
         val best = vm.pickBestPhoto(group.items)
         AlertDialog(
             onDismissRequest = { ui.showReview = false },
-            title = { Text("그룹 검토 ${safeIndex + 1}/${visibleGroups.size}") },
+            title = { Text(stringResource(R.string.review_group_title, safeIndex + 1, visibleGroups.size)) },
             text = {
                 Column {
                     Text(
-                        if (group.isExact) "완전 중복 · ${group.items.size}장" else "유사 사진 · ${group.items.size}장",
+                        if (group.isExact) stringResource(R.string.review_exact_summary, group.items.size) else stringResource(R.string.review_similar_summary, group.items.size),
                         style = MaterialTheme.typography.bodySmall
                     )
-                    best?.let { Text("추천 유지: ${it.name}", style = MaterialTheme.typography.bodySmall) }
+                    best?.let { Text(stringResource(R.string.review_recommended_keep, it.name), style = MaterialTheme.typography.bodySmall) }
                     Spacer(Modifier.height(8.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(group.items, key = { it.id }) { photo ->
@@ -84,7 +85,7 @@ internal fun PhotoReviewDialog(
                                             modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
                                         ) {
                                             Text(
-                                                "흐림 %.0f".format(photo.blurScore),
+                                                stringResource(R.string.blur_score_short, photo.blurScore),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onError,
                                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
@@ -120,7 +121,7 @@ internal fun PhotoReviewDialog(
             confirmButton = {
                 TextButton(onClick = {
                     if (safeIndex < visibleGroups.lastIndex) ui.reviewGroupIndex = safeIndex + 1 else ui.showReview = false
-                }) { Text(if (safeIndex < visibleGroups.lastIndex) "다음 그룹" else "완료") }
+                }) { Text(stringResource(if (safeIndex < visibleGroups.lastIndex) R.string.action_next_group else R.string.action_done)) }
             },
             dismissButton = {
                 Row {
@@ -137,6 +138,7 @@ internal fun PhotoSequenceDialog(
     ui: PhotoScreenState,
     vm: PhotoViewModel
 ) {
+    val context = LocalContext.current
     if (ui.showSequences) {
         AlertDialog(
             onDismissRequest = { ui.showSequences = false },
@@ -166,7 +168,7 @@ internal fun PhotoSequenceDialog(
                                     onCheckedChange = null
                                 )
                                 Text(
-                                    "${formatClock(first.dateTaken)} · ${sequence.size}장",
+                                    stringResource(R.string.sequence_summary, formatClock(first.dateTaken), sequence.size),
                                     modifier = Modifier.weight(1f)
                                 )
                                 TextButton(onClick = {
@@ -198,7 +200,7 @@ internal fun PhotoSequenceDialog(
                             .flatMap { index -> ui.sequenceChoices.getOrNull(index).orEmpty() }
                             .toSet()
                         ui.selected = combined
-                        ui.sequenceInfo = "연속 묶음 ${ui.checkedSequences.size}개를 합쳐 ${combined.size}장을 모았습니다. GIF 버튼을 누르면 동영상이 됩니다."
+                        ui.sequenceInfo = context.getString(R.string.msg_merged_sequences, ui.checkedSequences.size, combined.size)
                         ui.showSequences = false
                         vm.setShowAllPhotos(true)
                     },
@@ -217,6 +219,7 @@ internal fun PhotoSequenceEditDialog(
     ui: PhotoScreenState,
     vm: PhotoViewModel
 ) {
+    val context = LocalContext.current
     ui.editingSequence?.let { sequence ->
         AlertDialog(
             onDismissRequest = { ui.editingSequence = null },
@@ -224,7 +227,7 @@ internal fun PhotoSequenceEditDialog(
             text = {
                 Column {
                     Text(
-                        "사진을 탭하면 포함/제외가 바뀝니다. 포함 ${ui.includedInEdit.size}장",
+                        stringResource(R.string.edit_sequence_hint_count, ui.includedInEdit.size),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
@@ -297,7 +300,7 @@ internal fun PhotoSequenceEditDialog(
                 TextButton(
                     onClick = {
                         ui.selected = ui.includedInEdit
-                        ui.sequenceInfo = "연속 사진 ${ui.includedInEdit.size}장을 모았습니다. GIF/MP4 버튼으로 움직이는 파일을 만들 수 있습니다."
+                        ui.sequenceInfo = context.getString(R.string.msg_sequence_selected, ui.includedInEdit.size)
                         ui.editingSequence = null
                         ui.showSequences = false
                         vm.setShowAllPhotos(true)

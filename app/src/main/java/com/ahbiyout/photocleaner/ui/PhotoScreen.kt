@@ -129,7 +129,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
         if (granted) {
             vm.scan()
         } else {
-            Toast.makeText(context, "사진/동영상 접근 권한이 필요합니다.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.msg_permission_required), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -178,9 +178,9 @@ fun PhotoScreen(vm: PhotoViewModel) {
         state.videoFormatFilter != VideoFormatFilter.ALL ||
         state.bucket != null
     val allViewTitle = when (state.mediaFilter) {
-        MediaFilter.PHOTOS -> "전체 사진"
-        MediaFilter.VIDEOS -> "전체 동영상"
-        MediaFilter.ALL -> "전체 미디어"
+        MediaFilter.PHOTOS -> stringResource(R.string.view_all_photos)
+        MediaFilter.VIDEOS -> stringResource(R.string.view_all_videos)
+        MediaFilter.ALL -> stringResource(R.string.view_all_media)
     }
 
     LaunchedEffect(state.gifReady) {
@@ -223,7 +223,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                         if (state.controlsExpanded) ui.advancedFiltersExpanded = false
                         vm.setControlsExpanded(!state.controlsExpanded)
                     }) {
-                        Text(if (state.controlsExpanded) "메뉴 접기" else "메뉴 펼치기")
+                        Text(stringResource(if (state.controlsExpanded) R.string.action_collapse_menu else R.string.action_expand_menu))
                     }
                 }
             )
@@ -276,7 +276,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
             }
             if (state.partialAccess && !state.scanning) {
                 Text(
-                    text = "Android 부분 접근 상태입니다. 전체 사진/동영상을 보려면 시스템 권한에서 ‘전체 허용’을 선택하세요.",
+                    text = stringResource(R.string.msg_partial_access_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)

@@ -13,6 +13,7 @@
 - 의존성 버전 카탈로그(`gradle/libs.versions.toml`) 도입, GitHub Actions를 최신 메이저로 갱신(checkout v7, setup-java v6, setup-gradle v6, upload-artifact v7, action-gh-release v3)해 Node 20 deprecation 경고 제거
 - 오류 관측성: 스캔/휴지통/작업공간/완료 폴더 저장/GIF/MP4 실패 시 마스킹된 예외 요약을 기기 내부에 최근 50건 보관, 설정 화면에서 확인·공유·비우기 추가 (자동 전송 없음, 개인정보처리방침 갱신)
 - i18n 1단계: UI 레이어의 정적 `Text` 문구 86종을 `res/values/strings.xml` 리소스로 추출해 `stringResource`로 참조 (동적 템플릿·ViewModel 메시지는 다음 단계)
+- i18n 2단계: UI의 동적 템플릿(개수/진행률/요약/오류 기록/리포트 공유 제목)·Toast·공유 시트 제목·접근성 설명을 포맷 문자열 리소스로 이관
 
 ## 1.1.0 (2026-12-18)
 - 동영상 형식 필터/정렬: MP4·3GP·MKV·MOV·WebM·AVI·TS·WMV·기타, 형식순 정렬, 형식별 개수·용량 표시

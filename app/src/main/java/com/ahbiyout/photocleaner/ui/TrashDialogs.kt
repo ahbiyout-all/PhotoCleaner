@@ -95,8 +95,12 @@ internal fun TrashDialogs(
             text = {
                 Column {
                     Text(
-                        "최대 ${state.trashRetentionDays}일 보관 후 자동 삭제 · ${state.trashEntries.size}장 · " +
-                            formatBytes(state.trashEntries.sumOf { it.size }),
+                        stringResource(
+                            R.string.trash_summary,
+                            state.trashRetentionDays,
+                            state.trashEntries.size,
+                            formatBytes(state.trashEntries.sumOf { it.size })
+                        ),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(8.dp))
@@ -126,9 +130,15 @@ internal fun TrashDialogs(
                                         )
                                         Text(
                                             if (entry.mediaKind == "VIDEO") {
-                                                "${detectVideoFormat(entry.mimeType, entry.fileName).label} · ${formatBytes(entry.size)} · ${formatDuration(entry.durationMs)} · ${daysLeft(entry)}일 남음"
+                                                stringResource(
+                                                    R.string.trash_video_meta,
+                                                    detectVideoFormat(entry.mimeType, entry.fileName).label,
+                                                    formatBytes(entry.size),
+                                                    formatDuration(entry.durationMs),
+                                                    daysLeft(entry)
+                                                )
                                             } else {
-                                                "${formatBytes(entry.size)} · ${daysLeft(entry)}일 남음"
+                                                stringResource(R.string.trash_image_meta, formatBytes(entry.size), daysLeft(entry))
                                             },
                                             style = MaterialTheme.typography.bodySmall
                                         )
@@ -145,7 +155,7 @@ internal fun TrashDialogs(
                         ui.showTrash = false
                         ui.showLog = true
                     }) {
-                        Text("삭제 기록 보기 (${state.deleteLog.size})")
+                        Text(stringResource(R.string.action_view_delete_log_count, state.deleteLog.size))
                     }
                 }
             },
@@ -171,8 +181,13 @@ internal fun TrashDialogs(
                 LazyColumn {
                     items(state.deleteLog) { record ->
                         Text(
-                            text = "${formatTime(record.time)}  ${record.name}  " +
-                                "${formatBytes(record.size)}  ${if (record.success) "성공" else "실패"}",
+                            text = stringResource(
+                                R.string.delete_log_entry,
+                                formatTime(record.time),
+                                record.name,
+                                formatBytes(record.size),
+                                stringResource(if (record.success) R.string.delete_log_success else R.string.delete_log_failure)
+                            ),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }

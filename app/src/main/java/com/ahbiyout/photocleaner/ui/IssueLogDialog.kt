@@ -23,12 +23,12 @@ import java.util.Locale
 internal fun formatIssueTime(time: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(time))
 
-internal fun formatIssueReport(records: List<IssueRecord>): String = buildString {
-    appendLine("PhotoCleaner 오류 기록")
-    appendLine("총 ${records.size}건 · 기기 내부에만 저장된 기록")
+internal fun formatIssueReport(context: Context, records: List<IssueRecord>): String = buildString {
+    appendLine(context.getString(R.string.issue_report_title))
+    appendLine(context.getString(R.string.issue_report_summary, records.size))
     appendLine()
     if (records.isEmpty()) {
-        appendLine("- (없음)")
+        appendLine(context.getString(R.string.issue_report_empty))
     } else {
         records.forEach { record ->
             appendLine("- ${formatIssueTime(record.time)} [${record.scope}] ${record.detail}")
@@ -52,7 +52,7 @@ internal fun IssueLogDialog(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     Text(
-                        "이 기기에만 저장된 최근 ${records.size}건(최대 50건)입니다. 파일 경로/URI는 마스킹되며, 공유를 누를 때만 선택한 앱에 전달됩니다.",
+                        stringResource(R.string.issue_log_storage_hint, records.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -63,7 +63,7 @@ internal fun IssueLogDialog(
                 items(records) { record ->
                     Column {
                         Text(
-                            "${formatIssueTime(record.time)} · ${record.scope}",
+                            stringResource(R.string.issue_log_record_meta, formatIssueTime(record.time), record.scope),
                             style = MaterialTheme.typography.labelMedium
                         )
                         Text(record.detail, style = MaterialTheme.typography.bodySmall)
@@ -84,10 +84,10 @@ internal fun IssueLogDialog(
                     onClick = {
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "PhotoCleaner 오류 기록")
-                            putExtra(Intent.EXTRA_TEXT, formatIssueReport(records))
+                            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.issue_report_title))
+                            putExtra(Intent.EXTRA_TEXT, formatIssueReport(context, records))
                         }
-                        context.startActivity(Intent.createChooser(intent, "오류 기록 공유"))
+                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.issue_log_share_chooser)))
                     },
                     enabled = records.isNotEmpty()
                 ) { Text(stringResource(R.string.action_share)) }

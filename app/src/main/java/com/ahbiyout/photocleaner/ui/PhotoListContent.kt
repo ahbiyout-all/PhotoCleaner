@@ -102,9 +102,9 @@ internal fun ColumnScope.PhotoListContent(
                     item {
                         Text(
                             when {
-                                ui.showSelectedOnly -> "선택한 항목 ${visiblePhotos.size}개"
-                                hasActiveFilters -> "${allViewTitle} ${visiblePhotos.size}개 · 필터 적용 중"
-                                else -> "${allViewTitle} ${visiblePhotos.size}개"
+                                ui.showSelectedOnly -> stringResource(R.string.selected_items_count, visiblePhotos.size)
+                                hasActiveFilters -> stringResource(R.string.all_view_count_filtered, allViewTitle, visiblePhotos.size)
+                                else -> stringResource(R.string.all_view_count, allViewTitle, visiblePhotos.size)
                             },
                             style = MaterialTheme.typography.titleMedium
                         )
@@ -160,7 +160,7 @@ internal fun ColumnScope.PhotoListContent(
                                                 modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
                                             ) {
                                                 Text(
-                                                    "흐림 %.0f".format(photo.blurScore),
+                                                    stringResource(R.string.blur_score_short, photo.blurScore),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onError,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -190,7 +190,7 @@ internal fun ColumnScope.PhotoListContent(
                                             onClick = { ui.preview = photo },
                                             modifier = Modifier.align(Alignment.TopEnd)
                                         ) {
-                                            Icon(Icons.Default.Info, contentDescription = "정보")
+                                            Icon(Icons.Default.Info, contentDescription = stringResource(R.string.content_desc_info))
                                         }
                                     }
                                 }
@@ -234,17 +234,17 @@ internal fun GroupCard(
         Column(modifier = Modifier.padding(12.dp)) {
             val hasVideo = group.items.any { it.mediaKind == MediaKind.VIDEO }
             val label = when {
-                hasVideo && group.isExact -> "동영상 중복"
-                hasVideo -> "동영상 유사"
-                group.isExact -> "완전 중복"
-                else -> "유사"
+                hasVideo && group.isExact -> stringResource(R.string.group_video_duplicate)
+                hasVideo -> stringResource(R.string.group_video_similar)
+                group.isExact -> stringResource(R.string.group_exact_duplicate)
+                else -> stringResource(R.string.group_similar)
             }
             val durationText = if (hasVideo) {
                 val maxDur = group.items.maxOfOrNull { it.durationMs } ?: 0L
-                if (maxDur > 0) " · 최대 ${formatDuration(maxDur)}" else ""
+                if (maxDur > 0) stringResource(R.string.group_max_duration_suffix, formatDuration(maxDur)) else ""
             } else ""
             Text(
-                text = "$label · ${group.items.size}개 · ${formatBytes(group.items.sumOf { it.size })}$durationText",
+                text = stringResource(R.string.group_card_meta, label, group.items.size, formatBytes(group.items.sumOf { it.size }), durationText),
                 style = MaterialTheme.typography.titleMedium
             )
             val best = group.items.maxWithOrNull(compareBy<Photo> { photoScoreForCard(it) }.thenByDescending { it.dateTaken })
@@ -319,7 +319,7 @@ internal fun GroupCard(
                                 onClick = { onPreview(photo) },
                                 modifier = Modifier.align(Alignment.TopEnd)
                             ) {
-                                Icon(Icons.Default.Info, contentDescription = "정보")
+                                Icon(Icons.Default.Info, contentDescription = stringResource(R.string.content_desc_info))
                             }
                         }
                     }
@@ -327,7 +327,7 @@ internal fun GroupCard(
             }
             if (group.items.size > 30) {
                 TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) "접기" else "전체 ${group.items.size}장 보기")
+                    Text(if (expanded) stringResource(R.string.action_collapse) else stringResource(R.string.action_show_all_items, group.items.size))
                 }
             }
         }

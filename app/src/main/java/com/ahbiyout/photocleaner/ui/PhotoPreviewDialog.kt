@@ -89,9 +89,10 @@ internal fun PhotoPreviewDialog(
     vm: PhotoViewModel,
     onDismiss: () -> Unit,
     onDelete: (Photo) -> Unit,
-    deleteLabel: String = "휴지통으로"
+    deleteLabel: String? = null
 ) {
     if (photos.isEmpty()) return
+    val resolvedDeleteLabel = deleteLabel ?: stringResource(R.string.action_to_trash)
     var index by remember(photos, initialIndex) { mutableStateOf(initialIndex.coerceIn(0, photos.lastIndex)) }
     val photo = photos[index]
     var exif by remember(photo.id) { mutableStateOf(photo.exif) }
@@ -142,27 +143,28 @@ internal fun PhotoPreviewDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(photo.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val kindLabel = if (photo.mediaKind == MediaKind.VIDEO) "동영상" else "사진"
+                val kindLabel = stringResource(if (photo.mediaKind == MediaKind.VIDEO) R.string.media_video else R.string.media_image)
                 val duration = if (photo.mediaKind == MediaKind.VIDEO && photo.durationMs > 0) " · ${formatDuration(photo.durationMs)}" else ""
-                Text("종류: $kindLabel$duration", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.preview_kind, kindLabel, duration), style = MaterialTheme.typography.bodySmall)
                 if (photo.mediaKind == MediaKind.VIDEO) {
+                    val mimeText = if (photo.mimeType.isBlank()) stringResource(R.string.label_unknown) else photo.mimeType
                     Text(
-                        "형식: ${videoFormatOf(photo).label} (${photo.mimeType.ifBlank { "알 수 없음" }})",
+                        stringResource(R.string.preview_format, videoFormatOf(photo).label, mimeText),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                Text("크기: ${formatBytes(photo.size)} · ${photo.width}x${photo.height}", style = MaterialTheme.typography.bodySmall)
-                exif.camera?.let { Text("카메라: $it", style = MaterialTheme.typography.bodySmall) }
-                exif.dateTime?.let { Text("촬영: $it", style = MaterialTheme.typography.bodySmall) }
+                Text(stringResource(R.string.preview_size, formatBytes(photo.size), photo.width, photo.height), style = MaterialTheme.typography.bodySmall)
+                exif.camera?.let { Text(stringResource(R.string.preview_camera, it), style = MaterialTheme.typography.bodySmall) }
+                exif.dateTime?.let { Text(stringResource(R.string.preview_date_taken, it), style = MaterialTheme.typography.bodySmall) }
                 exif.iso?.let { Text("ISO: $it", style = MaterialTheme.typography.bodySmall) }
                 if (photo.blurScore >= 0) {
-                    Text("흐림 점수: %.0f (낮을수록 흐림)".format(photo.blurScore), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.preview_blur_score, photo.blurScore), style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
                     TextButton(onClick = { onDelete(photo) }) {
-                        Text("이 ${kindLabel} $deleteLabel", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.preview_delete_action, kindLabel, resolvedDeleteLabel), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }

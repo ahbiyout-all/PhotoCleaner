@@ -99,9 +99,17 @@ internal fun PhotoFilterControls(
             .entries
             .sortedByDescending { it.value.size }
             .joinToString(" · ") { (fmt, list) -> "${fmt.label} ${list.size}" }
+        val cleanupSummary = stringResource(
+            R.string.video_cleanup_summary,
+            videos.size,
+            formatBytes(videos.sumOf { it.size }),
+            dupGroups
+        )
+        val cleanupText = if (formatLine.isNotEmpty()) {
+            cleanupSummary + "\n" + stringResource(R.string.video_cleanup_formats, formatLine)
+        } else cleanupSummary
         Text(
-            text = "동영상 정리 모드 · ${videos.size}개 · ${formatBytes(videos.sumOf { it.size })} · 중복 그룹 ${dupGroups}개" +
-                if (formatLine.isNotEmpty()) "\n형식: $formatLine" else "",
+            text = cleanupText,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
@@ -214,7 +222,7 @@ internal fun PhotoFilterControls(
             FilterChip(
                 selected = ui.advancedFiltersExpanded,
                 onClick = { ui.advancedFiltersExpanded = !ui.advancedFiltersExpanded },
-                label = { Text(if (advancedFilterCount > 0) "필터 ($advancedFilterCount)" else "필터") }
+                label = { Text(if (advancedFilterCount > 0) stringResource(R.string.filter_with_count, advancedFilterCount) else stringResource(R.string.filter_label)) }
             )
         }
     }
@@ -246,7 +254,7 @@ internal fun PhotoFilterControls(
                 }
                 item {
                     FilterDropdown(
-                        label = "선명도",
+                        label = stringResource(R.string.filter_sharpness),
                         current = state.blurMode,
                         options = BlurMode.values().toList(),
                         optionLabel = { it.label },
@@ -256,7 +264,7 @@ internal fun PhotoFilterControls(
                 }
                 item {
                     FilterDropdown(
-                        label = "크기",
+                        label = stringResource(R.string.filter_size),
                         current = state.sizeFilter,
                         options = SizeFilter.values().toList(),
                         optionLabel = { it.label },
@@ -266,7 +274,7 @@ internal fun PhotoFilterControls(
                 }
                 item {
                     FilterDropdown(
-                        label = "미디어",
+                        label = stringResource(R.string.filter_media),
                         current = state.mediaFilter,
                         options = MediaFilter.values().toList(),
                         optionLabel = { it.label },
@@ -305,7 +313,7 @@ internal fun PhotoFilterControls(
                             FilterChip(
                                 selected = state.videoFormatFilter == format,
                                 onClick = { vm.setVideoFormatFilter(format) },
-                                label = { Text("${format.label} $count · ${formatBytes(size)}") }
+                                label = { Text(stringResource(R.string.video_format_chip, format.label, count, formatBytes(size))) }
                             )
                         }
                     }
@@ -321,7 +329,7 @@ internal fun PhotoFilterControls(
     ) {
         item {
             FilterDropdown(
-                label = "정렬",
+                label = stringResource(R.string.filter_sort),
                 current = state.sort,
                 options = SortMode.values().toList(),
                 optionLabel = { it.label },
@@ -332,7 +340,7 @@ internal fun PhotoFilterControls(
         item {
             Box {
                 Button(onClick = { ui.bucketExpanded = true }) {
-                    Text(if (state.bucket == null) "앨범: 전체" else "앨범: ${state.bucket}")
+                    Text(if (state.bucket == null) stringResource(R.string.filter_album_all) else stringResource(R.string.filter_album_current, state.bucket.orEmpty()))
                 }
                 DropdownMenu(
                     expanded = ui.bucketExpanded,
@@ -353,12 +361,12 @@ internal fun PhotoFilterControls(
         }
         item {
             TextButton(onClick = { vm.refreshTrash(); ui.showTrash = true }) {
-                Text("휴지통 ${state.trashEntries.size}")
+                Text(stringResource(R.string.label_trash_count, state.trashEntries.size))
             }
         }
         item {
             TextButton(onClick = { vm.refreshWorkspace(); ui.showWorkspace = true }) {
-                Text("작업공간 ${state.workspaceEntries.size}")
+                Text(stringResource(R.string.label_workspace_count, state.workspaceEntries.size))
             }
         }
         item {
@@ -389,7 +397,7 @@ private fun <T> FilterDropdown(
         FilterChip(
             selected = selected,
             onClick = { expanded = true },
-            label = { Text("$label: ${optionLabel(current)}") },
+            label = { Text(stringResource(R.string.filter_dropdown_value, label, optionLabel(current))) },
             trailingIcon = {
                 Icon(
                     imageVector = Icons.Default.ArrowDropDown,
