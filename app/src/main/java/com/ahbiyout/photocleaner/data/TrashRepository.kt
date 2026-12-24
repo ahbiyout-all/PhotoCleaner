@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.ahbiyout.photocleaner.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -105,7 +106,7 @@ class TrashRepository(context: Context) {
                 val file = File(trashDir, "${UUID.randomUUID()}.img")
                 resolver.openInputStream(photo.uri)?.use { input ->
                     file.outputStream().use { output -> input.copyTo(output) }
-                } ?: throw IllegalStateException("사진을 읽을 수 없습니다: ${photo.name}")
+                } ?: throw IllegalStateException(appContext.getString(R.string.error_read_photo_named, photo.name))
                 val now = System.currentTimeMillis()
                 created += TrashEntry(
                     id = UUID.randomUUID().toString(),
@@ -214,7 +215,7 @@ class TrashRepository(context: Context) {
             val success = try {
                 resolver.openOutputStream(uri)?.use { output ->
                     file.inputStream().use { input -> input.copyTo(output) }
-                } ?: throw IllegalStateException("복원할 파일을 열 수 없습니다.")
+                } ?: throw IllegalStateException(appContext.getString(R.string.error_open_restore_file))
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     resolver.update(
                         uri,

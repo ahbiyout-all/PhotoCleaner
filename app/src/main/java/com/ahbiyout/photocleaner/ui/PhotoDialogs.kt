@@ -53,7 +53,7 @@ internal fun PhotoDialogs(
             .groupBy { videoFormatOf(it) }
             .entries
             .sortedByDescending { it.value.size }
-            .joinToString(" · ") { (fmt, list) -> context.getString(R.string.video_format_breakdown_item, fmt.label, list.size, formatBytes(list.sumOf { it.size })) }
+            .joinToString(" · ") { (fmt, list) -> context.getString(R.string.video_format_breakdown_item, context.getString(fmt.labelRes), list.size, formatBytes(list.sumOf { it.size })) }
         AlertDialog(
             onDismissRequest = { ui.confirmDelete = false },
             title = { Text(stringResource(R.string.action_move_to_trash)) },

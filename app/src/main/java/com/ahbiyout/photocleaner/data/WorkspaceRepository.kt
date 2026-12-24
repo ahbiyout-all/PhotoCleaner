@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import com.ahbiyout.photocleaner.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -127,7 +128,7 @@ class WorkspaceRepository(context: Context) {
     ): List<WorkspaceEntry> = withContext(Dispatchers.IO) {
         val documents = listMediaDocuments(treeUri)
         if (documents.isEmpty()) {
-            throw IllegalStateException("선택한 폴더에 이미지/동영상이 없습니다.")
+            throw IllegalStateException(appContext.getString(R.string.error_folder_no_media))
         }
         val created = mutableListOf<WorkspaceEntry>()
         try {
@@ -214,7 +215,7 @@ class WorkspaceRepository(context: Context) {
         try {
             resolver.openInputStream(uri)?.use { input ->
                 file.outputStream().use { output -> copyCancellable(input, output) }
-            } ?: throw IllegalStateException("파일을 읽을 수 없습니다: $fileName")
+            } ?: throw IllegalStateException(appContext.getString(R.string.error_read_file_named, fileName))
         } catch (e: Exception) {
             runCatching { file.delete() }
             throw e

@@ -1,8 +1,10 @@
 package com.ahbiyout.photocleaner.ui
 
+import android.content.Context
 import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ahbiyout.photocleaner.R
 import com.ahbiyout.photocleaner.data.DeleteRecord
 import com.ahbiyout.photocleaner.data.ExifInfo
 import com.ahbiyout.photocleaner.data.GifCreator
@@ -32,7 +34,8 @@ class PhotoViewModel(
     internal val gifCreator: GifCreator,
     internal val mp4Creator: Mp4Creator,
     internal val trashRepository: TrashRepository,
-    internal val workspaceRepository: WorkspaceRepository
+    internal val workspaceRepository: WorkspaceRepository,
+    internal val context: Context
 ) : ViewModel() {
 
     data class UiState(
@@ -117,7 +120,7 @@ class PhotoViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                repository.recordIssue("휴지통", e)
+                repository.recordIssue(context.getString(R.string.scope_trash), e)
             }
             trashRepository.entries.collect { entries ->
                 _uiState.value = _uiState.value.copy(trashEntries = entries)
@@ -129,7 +132,7 @@ class PhotoViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                repository.recordIssue("작업공간", e)
+                repository.recordIssue(context.getString(R.string.scope_workspace), e)
             }
             workspaceRepository.entries.collect { entries ->
                 _uiState.value = _uiState.value.copy(workspaceEntries = entries)
@@ -161,7 +164,7 @@ class PhotoViewModel(
 
     fun scan() {
         if (_uiState.value.scanning) return
-        _uiState.value = _uiState.value.copy(scanning = true, message = null, scanStage = "준비 중…", needsRescan = false)
+        _uiState.value = _uiState.value.copy(scanning = true, message = null, scanStage = context.getString(R.string.scan_preparing), needsRescan = false)
         scanJob = viewModelScope.launch {
             try {
                 trashRepository.initialize()
@@ -188,31 +191,42 @@ class PhotoViewModel(
                     scanStage = "",
                     buckets = photos.mapNotNull { it.bucket }.distinct().sorted().take(20),
                     message = if (photos.isEmpty()) {
-                        "미디어를 찾지 못했습니다."
+                        context.getString(R.string.msg_scan_empty)
                     } else {
                         val photoCount = photos.count { it.mediaKind == MediaKind.IMAGE }
                         val videoCount = photos.count { it.mediaKind == MediaKind.VIDEO }
-                        val mediaSummary = if (videoCount > 0) "사진 ${photoCount}장·동영상 ${videoCount}개" else "사진 ${photoCount}장"
-                        "총 ${photos.size}개 분석($mediaSummary) · ${groups.size}개 그룹 발견 · " +
-                            "%.1f초".format((System.currentTimeMillis() - startedAt) / 1000.0) +
-                            " · 캐시 ${result.cacheHits}개 재사용" +
-                            " · 유사도 ${threshold}" +
-                            " · 아낄 용량 ${formatBytes(reclaimable)}" +
-                            if (_uiState.value.partialAccess) " · 일부 항목만 접근 허용됨" else ""
+                        val mediaSummary = if (videoCount > 0) {
+                            context.getString(R.string.msg_scan_media_summary_videos, photoCount, videoCount)
+                        } else {
+                            context.getString(R.string.msg_scan_media_summary_photos, photoCount)
+                        }
+                        val partialSuffix = if (_uiState.value.partialAccess) {
+                            " · " + context.getString(R.string.msg_scan_partial_access_suffix)
+                        } else ""
+                        context.getString(
+                            R.string.msg_scan_summary,
+                            photos.size,
+                            mediaSummary,
+                            groups.size,
+                            (System.currentTimeMillis() - startedAt) / 1000.0,
+                            result.cacheHits,
+                            threshold,
+                            formatBytes(reclaimable)
+                        ) + partialSuffix
                     }
                 )
             } catch (e: CancellationException) {
                 _uiState.value = _uiState.value.copy(
                     scanning = false,
                     scanStage = "",
-                    message = "스캔을 취소했습니다."
+                    message = context.getString(R.string.msg_scan_cancelled)
                 )
             } catch (e: Exception) {
-                repository.recordIssue("스캔", e)
+                repository.recordIssue(context.getString(R.string.scope_scan), e)
                 _uiState.value = _uiState.value.copy(
                     scanning = false,
                     scanStage = "",
-                    message = "스캔 중 오류가 발생했습니다: ${e.message}"
+                    message = context.getString(R.string.msg_scan_failed, e.message.orEmpty())
                 )
             } finally {
                 scanJob = null
@@ -241,8 +255,9 @@ class PhotoViewModel(
             repository.setIncludeVideos(value)
             _uiState.value = _uiState.value.copy(
                 needsRescan = _uiState.value.allPhotos.isNotEmpty(),
-                message = if (value) "동영상 포함 스캔이 켜졌습니다. 다시 스캔하면 동영상이 포함됩니다."
-                else "동영상 포함 스캔이 꺼졌습니다. 다시 스캔하면 사진만 표시됩니다."
+                message = context.getString(
+                    if (value) R.string.msg_include_videos_enabled else R.string.msg_include_videos_disabled
+                )
             )
         }
     }
@@ -294,9 +309,9 @@ class PhotoViewModel(
     }
 
 
-    fun visibleGroups(state: UiState = _uiState.value): List<Grouping.PhotoGroup<Photo>> = filterGroups(state)
+    fun visibleGroups(state: UiState = _uiState.value): List<Grouping.PhotoGroup<Photo>> = filterGroups(state, context)
 
-    fun visiblePhotos(state: UiState = _uiState.value): List<Photo> = filterPhotos(state)
+    fun visiblePhotos(state: UiState = _uiState.value): List<Photo> = filterPhotos(state, context)
 
     fun recommendedToDeleteForVisibleGroups(): List<Photo> = recommendedToDelete(visibleGroups())
 
@@ -324,7 +339,7 @@ class PhotoViewModel(
             showAllPhotos = false,
             bucket = null,
             resetSignal = _uiState.value.resetSignal + 1,
-            message = "필터와 선택을 초기화했습니다."
+            message = context.getString(R.string.msg_filters_reset)
         )
     }
 
@@ -337,7 +352,7 @@ class PhotoViewModel(
             progress = 0,
             total = 0,
             scanStage = "",
-            message = "스캔 결과를 초기화했습니다."
+            message = context.getString(R.string.msg_scan_results_cleared)
         )
     }
 
@@ -345,21 +360,21 @@ class PhotoViewModel(
         if (_uiState.value.scanning) return
         viewModelScope.launch {
             repository.clearCache()
-            _uiState.value = _uiState.value.copy(message = "스캔 캐시를 초기화했습니다. 다음 스캔에서 다시 분석합니다.")
+            _uiState.value = _uiState.value.copy(message = context.getString(R.string.msg_cache_cleared))
         }
     }
 
     fun clearLog() {
         viewModelScope.launch {
             repository.clearLog()
-            _uiState.value = _uiState.value.copy(message = "삭제 기록을 초기화했습니다.")
+            _uiState.value = _uiState.value.copy(message = context.getString(R.string.msg_delete_log_cleared))
         }
     }
 
     fun clearIssueLog() {
         viewModelScope.launch {
             repository.clearIssueLog()
-            _uiState.value = _uiState.value.copy(message = "오류 기록을 비웠습니다.")
+            _uiState.value = _uiState.value.copy(message = context.getString(R.string.msg_issue_log_cleared))
         }
     }
 

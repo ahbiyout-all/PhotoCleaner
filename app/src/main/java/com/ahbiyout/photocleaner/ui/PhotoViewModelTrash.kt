@@ -2,6 +2,7 @@ package com.ahbiyout.photocleaner.ui
 
 import android.os.Build
 import androidx.lifecycle.viewModelScope
+import com.ahbiyout.photocleaner.R
 import com.ahbiyout.photocleaner.data.Photo
 import com.ahbiyout.photocleaner.data.TrashEntry
 import kotlinx.coroutines.CancellationException
@@ -12,7 +13,7 @@ internal fun PhotoViewModel.undoLastTrashMove() {
         _uiState.value.trashEntries.any { it.id == entry.id }
     }
     if (entries.isEmpty()) {
-        _uiState.value = _uiState.value.copy(message = "되돌릴 최근 휴지통 이동이 없습니다.")
+        _uiState.value = _uiState.value.copy(message = context.getString(R.string.msg_undo_no_recent_trash))
         return
     }
     viewModelScope.launch {
@@ -24,7 +25,7 @@ internal fun PhotoViewModel.undoLastTrashMove() {
         lastCommittedTrashEntries = emptyList()
         _uiState.value = _uiState.value.copy(
             lastTrashBatchCount = 0,
-            message = if (restored > 0) "최근 휴지통 이동 ${restored}장을 복원했습니다." else "복원할 항목이 없습니다."
+            message = if (restored > 0) context.getString(R.string.msg_restored_trash_count, restored) else context.getString(R.string.msg_nothing_to_restore)
         )
         if (restored > 0) scan()
     }
@@ -52,12 +53,12 @@ internal fun PhotoViewModel.delete(photos: List<Photo>) {
             pendingTrashEntries = entries
             _uiState.value = _uiState.value.copy(
                 movingToTrash = false,
-                message = "휴지통으로 옮겼습니다. 시스템 확인 창에서 삭제를 승인해 주세요."
+                message = context.getString(R.string.msg_trash_confirm_system)
             )
             val sender = try {
                 repository.createDeleteIntentSender(photos)
             } catch (e: Exception) {
-                repository.recordIssue("휴지통", e)
+                repository.recordIssue(context.getString(R.string.scope_trash), e)
                 null
             }
             when {
@@ -81,7 +82,7 @@ internal fun PhotoViewModel.delete(photos: List<Photo>) {
                     pendingTrashEntries = emptyList()
                     _uiState.value = _uiState.value.copy(
                         lastTrashBatchCount = succeeded.size,
-                        message = "휴지통으로 이동했습니다 · ${succeeded.size}장 · ${_uiState.value.trashRetentionDays}일 후 자동 삭제"
+                        message = context.getString(R.string.msg_moved_to_trash, succeeded.size, _uiState.value.trashRetentionDays)
                     )
                     scan()
                 }
@@ -91,18 +92,18 @@ internal fun PhotoViewModel.delete(photos: List<Photo>) {
                     pendingDelete = emptyList()
                     pendingTrashEntries = emptyList()
                     _uiState.value = _uiState.value.copy(
-                        message = "삭제 요청을 만들지 못했습니다. 사진은 그대로 남아 있습니다."
+                        message = context.getString(R.string.msg_delete_request_failed)
                     )
                 }
             }
         } catch (e: Exception) {
-            repository.recordIssue("휴지통", e)
+            repository.recordIssue(context.getString(R.string.scope_trash), e)
             if (entries.isNotEmpty()) trashRepository.discardTrash(entries)
             pendingDelete = emptyList()
             pendingTrashEntries = emptyList()
             _uiState.value = _uiState.value.copy(
                 movingToTrash = false,
-                message = "휴지통으로 이동하지 못했습니다: ${e.message}"
+                message = context.getString(R.string.msg_trash_move_failed, e.message.orEmpty())
             )
         }
     }
@@ -122,11 +123,11 @@ internal fun PhotoViewModel.onDeleteResult(success: Boolean) {
             lastCommittedTrashEntries = entries
             _uiState.value = _uiState.value.copy(
                 lastTrashBatchCount = entries.size,
-                message = "휴지통으로 이동했습니다 · ${photos.size}장 · ${_uiState.value.trashRetentionDays}일 후 자동 삭제"
+                message = context.getString(R.string.msg_moved_to_trash, photos.size, _uiState.value.trashRetentionDays)
             )
         } else {
             trashRepository.discardTrash(entries)
-            _uiState.value = _uiState.value.copy(message = "삭제를 취소했습니다. 사진은 그대로 남아 있습니다.")
+            _uiState.value = _uiState.value.copy(message = context.getString(R.string.msg_delete_cancelled))
         }
         scan()
     }
@@ -141,14 +142,14 @@ internal fun PhotoViewModel.restoreTrash(entry: TrashEntry) {
             throw e
         } catch (e: Exception) {
             issueRecorded = true
-            repository.recordIssue("휴지통", e)
+            repository.recordIssue(context.getString(R.string.scope_trash), e)
             false
         }
         if (!ok && !issueRecorded) {
-            repository.recordIssue("휴지통", IllegalStateException("휴지통 항목 복원 실패"))
+            repository.recordIssue(context.getString(R.string.scope_trash), IllegalStateException(context.getString(R.string.issue_trash_restore_failed)))
         }
         _uiState.value = _uiState.value.copy(
-            message = if (ok) "복원했습니다: ${entry.fileName}" else "복원하지 못했습니다: ${entry.fileName}"
+            message = if (ok) context.getString(R.string.msg_restore_success, entry.fileName) else context.getString(R.string.msg_restore_failed, entry.fileName)
         )
         if (ok) scan()
     }
@@ -157,14 +158,14 @@ internal fun PhotoViewModel.restoreTrash(entry: TrashEntry) {
 internal fun PhotoViewModel.deleteTrashPermanently(entry: TrashEntry) {
     viewModelScope.launch {
         trashRepository.deletePermanently(entry)
-        _uiState.value = _uiState.value.copy(message = "휴지통에서 완전 삭제했습니다: ${entry.fileName}")
+        _uiState.value = _uiState.value.copy(message = context.getString(R.string.msg_trash_permanent_deleted, entry.fileName))
     }
 }
 
 internal fun PhotoViewModel.emptyTrash() {
     viewModelScope.launch {
         trashRepository.emptyTrash()
-        _uiState.value = _uiState.value.copy(message = "휴지통을 비웠습니다.")
+        _uiState.value = _uiState.value.copy(message = context.getString(R.string.msg_trash_emptied))
     }
 }
 
@@ -176,7 +177,7 @@ internal fun PhotoViewModel.refreshTrash() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            repository.recordIssue("휴지통", e)
+            repository.recordIssue(context.getString(R.string.scope_trash), e)
         }
     }
 }

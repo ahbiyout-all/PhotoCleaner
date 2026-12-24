@@ -92,13 +92,14 @@ internal fun PhotoFilterControls(
     visiblePhotos: List<Photo>,
     visibleGroups: List<Grouping.PhotoGroup<Photo>>
 ) {
+    val context = LocalContext.current
     if (state.mediaFilter == MediaFilter.VIDEOS) {
         val videos = visiblePhotos.filter { it.mediaKind == MediaKind.VIDEO }
         val dupGroups = visibleGroups.count { g -> g.items.any { it.mediaKind == MediaKind.VIDEO } }
         val formatLine = videos.groupBy { videoFormatOf(it) }
             .entries
             .sortedByDescending { it.value.size }
-            .joinToString(" · ") { (fmt, list) -> "${fmt.label} ${list.size}" }
+            .joinToString(" · ") { (fmt, list) -> "${context.getString(fmt.labelRes)} ${list.size}" }
         val cleanupSummary = stringResource(
             R.string.video_cleanup_summary,
             videos.size,
@@ -192,7 +193,7 @@ internal fun PhotoFilterControls(
                         ui.showSelectedOnly = false
                         vm.setGroupFilter(filter)
                     },
-                    label = { Text(filter.label) }
+                    label = { Text(stringResource(filter.labelRes)) }
                 )
             }
         }
@@ -208,7 +209,7 @@ internal fun PhotoFilterControls(
             FilterChip(
                 selected = state.dateFilter == filter,
                 onClick = { vm.setDateFilter(filter) },
-                label = { Text(filter.label) }
+                label = { Text(stringResource(filter.labelRes)) }
             )
         }
         item {
@@ -257,7 +258,7 @@ internal fun PhotoFilterControls(
                         label = stringResource(R.string.filter_sharpness),
                         current = state.blurMode,
                         options = BlurMode.values().toList(),
-                        optionLabel = { it.label },
+                        optionLabel = { option -> stringResource(option.labelRes) },
                         selected = state.blurMode != BlurMode.ALL,
                         onSelect = { vm.setBlurMode(it) }
                     )
@@ -267,7 +268,7 @@ internal fun PhotoFilterControls(
                         label = stringResource(R.string.filter_size),
                         current = state.sizeFilter,
                         options = SizeFilter.values().toList(),
-                        optionLabel = { it.label },
+                        optionLabel = { option -> stringResource(option.labelRes) },
                         selected = state.sizeFilter != SizeFilter.ALL,
                         onSelect = { vm.setSizeFilter(it) }
                     )
@@ -277,7 +278,7 @@ internal fun PhotoFilterControls(
                         label = stringResource(R.string.filter_media),
                         current = state.mediaFilter,
                         options = MediaFilter.values().toList(),
-                        optionLabel = { it.label },
+                        optionLabel = { option -> stringResource(option.labelRes) },
                         selected = state.mediaFilter != MediaFilter.ALL,
                         onSelect = { vm.setMediaFilter(it) }
                     )
@@ -313,7 +314,7 @@ internal fun PhotoFilterControls(
                             FilterChip(
                                 selected = state.videoFormatFilter == format,
                                 onClick = { vm.setVideoFormatFilter(format) },
-                                label = { Text(stringResource(R.string.video_format_chip, format.label, count, formatBytes(size))) }
+                                label = { Text(stringResource(R.string.video_format_chip, stringResource(format.labelRes), count, formatBytes(size))) }
                             )
                         }
                     }
@@ -332,7 +333,7 @@ internal fun PhotoFilterControls(
                 label = stringResource(R.string.filter_sort),
                 current = state.sort,
                 options = SortMode.values().toList(),
-                optionLabel = { it.label },
+                optionLabel = { option -> stringResource(option.labelRes) },
                 selected = false,
                 onSelect = { vm.setSort(it) }
             )
@@ -388,7 +389,7 @@ private fun <T> FilterDropdown(
     label: String,
     current: T,
     options: List<T>,
-    optionLabel: (T) -> String,
+    optionLabel: @Composable (T) -> String,
     selected: Boolean,
     onSelect: (T) -> Unit
 ) {

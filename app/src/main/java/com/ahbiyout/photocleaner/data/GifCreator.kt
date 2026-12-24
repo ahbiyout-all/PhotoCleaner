@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.media.MediaScannerConnection
 import android.provider.MediaStore
+import com.ahbiyout.photocleaner.R
 import com.ahbiyout.photocleaner.util.GifEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -39,7 +40,7 @@ class GifCreator(private val context: Context) {
         photos: List<Photo>,
         onProgress: (Int, Int) -> Unit
     ): GifResult = withContext(Dispatchers.IO) {
-        if (photos.isEmpty()) throw IllegalArgumentException("사진이 선택되지 않았습니다.")
+        if (photos.isEmpty()) throw IllegalArgumentException(context.getString(R.string.error_no_photos_selected))
 
         // 순서는 호출자(ViewModel)가 결정합니다. 작업공간 순서를 그대로 유지하기 위함입니다.
         val targets = photos
@@ -122,7 +123,7 @@ class GifCreator(private val context: Context) {
                 }
 
                 if (frameWidth == 0) {
-                    throw IllegalStateException("이미지를 읽을 수 없습니다.")
+                    throw IllegalStateException(context.getString(R.string.error_read_image))
                 }
                 encoder.finish()
             }
@@ -181,9 +182,9 @@ class GifCreator(private val context: Context) {
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("저장 위치를 만들 수 없습니다.")
+                ?: throw IllegalStateException(context.getString(R.string.error_create_save_location))
             val stream = resolver.openOutputStream(uri)
-                ?: throw IllegalStateException("파일을 열 수 없습니다.")
+                ?: throw IllegalStateException(context.getString(R.string.error_open_file))
             Destination(
                 stream = stream,
                 uri = uri,

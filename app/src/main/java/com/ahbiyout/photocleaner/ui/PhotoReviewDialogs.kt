@@ -95,7 +95,7 @@ internal fun PhotoReviewDialog(
                                 }
                                 Text(photo.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                                 val meta = if (photo.mediaKind == MediaKind.VIDEO) {
-                                    "${videoFormatOf(photo).label} · ${formatBytes(photo.size)} · ${formatDuration(photo.durationMs)}"
+                                    "${stringResource(videoFormatOf(photo).labelRes)} · ${formatBytes(photo.size)} · ${formatDuration(photo.durationMs)}"
                                 } else {
                                     formatBytes(photo.size)
                                 }

@@ -1,16 +1,19 @@
 package com.ahbiyout.photocleaner.data
 
-enum class VideoFormatFilter(val label: String) {
-    ALL("형식 전체"),
-    MP4("MP4"),
-    THREE_GP("3GP"),
-    MKV("MKV"),
-    MOV("MOV"),
-    WEBM("WebM"),
-    AVI("AVI"),
-    TS("TS"),
-    WMV("WMV"),
-    OTHER("기타")
+import androidx.annotation.StringRes
+import com.ahbiyout.photocleaner.R
+
+enum class VideoFormatFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.video_format_all),
+    MP4(R.string.video_format_mp4),
+    THREE_GP(R.string.video_format_3gp),
+    MKV(R.string.video_format_mkv),
+    MOV(R.string.video_format_mov),
+    WEBM(R.string.video_format_webm),
+    AVI(R.string.video_format_avi),
+    TS(R.string.video_format_ts),
+    WMV(R.string.video_format_wmv),
+    OTHER(R.string.video_format_other)
 }
 
 /** MIME 타입을 우선하고, 없으면 확장자로 동영상 컨테이너 형식을 판별합니다. (순수 함수: 테스트 가능) */

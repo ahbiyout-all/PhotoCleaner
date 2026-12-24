@@ -149,7 +149,7 @@ internal fun PhotoPreviewDialog(
                 if (photo.mediaKind == MediaKind.VIDEO) {
                     val mimeText = if (photo.mimeType.isBlank()) stringResource(R.string.label_unknown) else photo.mimeType
                     Text(
-                        stringResource(R.string.preview_format, videoFormatOf(photo).label, mimeText),
+                        stringResource(R.string.preview_format, stringResource(videoFormatOf(photo).labelRes), mimeText),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

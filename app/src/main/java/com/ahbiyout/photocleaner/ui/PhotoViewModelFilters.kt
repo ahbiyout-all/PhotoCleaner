@@ -1,5 +1,6 @@
 package com.ahbiyout.photocleaner.ui
 
+import com.ahbiyout.photocleaner.R
 import com.ahbiyout.photocleaner.data.VideoFormatFilter
 
 // 필터·정렬·보기 모드 전환 함수 모음 (UiState의 필터 관련 필드만 갱신)
@@ -95,7 +96,7 @@ internal fun PhotoViewModel.clearFiltersForAllView() {
         videoFormatFilter = VideoFormatFilter.ALL,
         blurMode = BlurMode.ALL,
         bucket = null,
-        message = "필터를 해제했습니다."
+        message = context.getString(R.string.msg_filters_cleared)
     )
 }
 

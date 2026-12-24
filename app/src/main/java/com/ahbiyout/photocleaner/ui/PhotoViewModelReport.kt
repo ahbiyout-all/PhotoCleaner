@@ -1,5 +1,6 @@
 package com.ahbiyout.photocleaner.ui
 
+import com.ahbiyout.photocleaner.R
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
 import com.ahbiyout.photocleaner.data.Photo
@@ -12,41 +13,76 @@ internal fun PhotoViewModel.buildCleanupReport(): String {
     val s = _uiState.value
     val groups = visibleGroups(s)
     val reclaimable = Grouping.reclaimableBytes(groups) { it.size }
-    val now = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+    val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
     return buildString {
-        appendLine("PhotoCleaner 정리 리포트")
-        appendLine("생성 시각: $now")
+        appendLine(context.getString(R.string.report_title))
+        appendLine(context.getString(R.string.report_created_at, now))
         appendLine()
-        appendLine("[스캔]")
+        appendLine(context.getString(R.string.report_section_scan))
         val videos = s.allPhotos.filter { it.mediaKind == MediaKind.VIDEO }
-        val formatSummary = videos.groupingBy { videoFormatOf(it).label }.eachCount()
+        val formatSummary = videos.groupingBy { context.getString(videoFormatOf(it).labelRes) }.eachCount()
             .entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value}" }
-        appendLine("전체 미디어: ${s.allPhotos.size} (사진 ${s.allPhotos.size - videos.size}, 동영상 ${videos.size})")
-        appendLine("보이는 그룹: ${groups.size}")
-        appendLine("예상 절약 용량: ${formatBytes(reclaimable)}")
-        if (formatSummary.isNotEmpty()) appendLine("동영상 형식: $formatSummary")
-        appendLine("유사도 임계값: ${s.similarityThreshold}")
-        appendLine("휴지통 보관 기간: ${s.trashRetentionDays}일")
-        appendLine("제외 앨범: ${if (s.excludedBuckets.isEmpty()) "(없음)" else s.excludedBuckets.joinToString()}")
+        appendLine(
+            context.getString(
+                R.string.report_all_media,
+                s.allPhotos.size,
+                s.allPhotos.size - videos.size,
+                videos.size
+            )
+        )
+        appendLine(context.getString(R.string.report_visible_groups, groups.size))
+        appendLine(context.getString(R.string.report_reclaimable, formatBytes(reclaimable)))
+        if (formatSummary.isNotEmpty()) appendLine(context.getString(R.string.report_video_formats, formatSummary))
+        appendLine(context.getString(R.string.report_similarity_threshold, s.similarityThreshold))
+        appendLine(context.getString(R.string.report_trash_retention, s.trashRetentionDays))
+        appendLine(
+            context.getString(
+                R.string.report_excluded_buckets,
+                if (s.excludedBuckets.isEmpty()) {
+                    context.getString(R.string.report_none)
+                } else {
+                    s.excludedBuckets.joinToString()
+                }
+            )
+        )
         appendLine()
-        appendLine("[휴지통]")
-        appendLine("보관 중: ${s.trashEntries.size}장 / ${formatBytes(s.trashEntries.sumOf { it.size })}")
+        appendLine(context.getString(R.string.report_section_trash))
+        appendLine(
+            context.getString(
+                R.string.report_trash_kept,
+                s.trashEntries.size,
+                formatBytes(s.trashEntries.sumOf { it.size })
+            )
+        )
         appendLine()
-        appendLine("[삭제 기록 최근 20건]")
+        appendLine(context.getString(R.string.report_section_delete_log))
         s.deleteLog.take(20).forEach { r ->
-            val status = if (r.success) "성공" else "실패"
-            val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(r.time))
-            appendLine("- $time [$status] ${r.name} (${formatBytes(r.size)})")
+            val status = context.getString(
+                if (r.success) R.string.delete_log_success else R.string.delete_log_failure
+            )
+            val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(r.time))
+            appendLine(context.getString(R.string.report_delete_log_item, time, status, r.name, formatBytes(r.size)))
         }
-        if (s.deleteLog.isEmpty()) appendLine("- (없음)")
+        if (s.deleteLog.isEmpty()) appendLine(context.getString(R.string.report_none))
         appendLine()
-        appendLine("[그룹 상위 20개]")
+        appendLine(context.getString(R.string.report_section_top_groups))
         groups.take(20).forEachIndexed { i, g ->
-            val type = if (g.isExact) "완전중복" else "유사"
-            appendLine("${i + 1}. [$type] ${g.items.size}장 / ${formatSizeSum(g.items)}")
+            val type = context.getString(
+                if (g.isExact) R.string.group_filter_exact else R.string.group_filter_similar
+            )
+            appendLine(context.getString(R.string.report_group_line, i + 1, type, g.items.size, formatSizeSum(g.items)))
             g.items.take(5).forEach { p ->
-                val fmt = if (p.mediaKind == MediaKind.VIDEO) " · ${videoFormatOf(p).label}" else ""
-                appendLine("   - ${p.name} (${formatBytes(p.size)}$fmt)")
+                val line = if (p.mediaKind == MediaKind.VIDEO) {
+                    context.getString(
+                        R.string.report_group_item_video,
+                        p.name,
+                        formatBytes(p.size),
+                        context.getString(videoFormatOf(p).labelRes)
+                    )
+                } else {
+                    context.getString(R.string.report_group_item, p.name, formatBytes(p.size))
+                }
+                appendLine("   $line")
             }
         }
     }
@@ -65,10 +101,13 @@ internal fun PhotoViewModel.buildCleanupCsv(): String {
                 val name = p.name.replace("\"", "\"\"")
                 val bucket = (p.bucket ?: "").replace("\"", "\"\"")
                 val mime = p.mimeType.replace("\"", "\"\"")
-                val formatLabel = if (p.mediaKind == MediaKind.VIDEO) videoFormatOf(p).label else ""
+                val formatLabel = if (p.mediaKind == MediaKind.VIDEO) {
+                    context.getString(videoFormatOf(p).labelRes)
+                } else {
+                    ""
+                }
                 appendLine("${index + 1},$type,${group.items.size},${p.mediaKind.name.lowercase()},\"$name\",${p.size},${p.blurScore},${p.dateTaken},${p.durationMs},\"$bucket\",\"$mime\",\"$formatLabel\"")
             }
         }
     }
 }
-

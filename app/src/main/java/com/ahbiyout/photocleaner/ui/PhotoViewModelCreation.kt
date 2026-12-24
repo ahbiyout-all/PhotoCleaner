@@ -1,6 +1,7 @@
 package com.ahbiyout.photocleaner.ui
 
 import androidx.lifecycle.viewModelScope
+import com.ahbiyout.photocleaner.R
 import com.ahbiyout.photocleaner.data.MediaKind
 import com.ahbiyout.photocleaner.data.Photo
 import kotlinx.coroutines.CancellationException
@@ -30,7 +31,7 @@ internal fun PhotoViewModel.makeGif(photos: List<Photo>, preserveOrder: Boolean 
         preserveOrder = preserveOrder
     )
     if (targets.isEmpty()) {
-        _uiState.value = _uiState.value.copy(message = "GIF는 사진만 만들 수 있습니다. 사진을 선택해 주세요.")
+        _uiState.value = _uiState.value.copy(message = context.getString(R.string.msg_gif_photos_only))
         return
     }
     creationJob = viewModelScope.launch {
@@ -47,18 +48,22 @@ internal fun PhotoViewModel.makeGif(photos: List<Photo>, preserveOrder: Boolean 
             _uiState.value = _uiState.value.copy(
                 makingGif = false,
                 gifReady = _uiState.value.gifReady + 1,
-                message = "움직이는 GIF 저장 완료 · ${targets.size}장 · ${formatBytes(result.bytes.coerceAtLeast(0L))}"
+                message = context.getString(
+                    R.string.msg_gif_saved,
+                    targets.size,
+                    formatBytes(result.bytes.coerceAtLeast(0L))
+                )
             )
         } catch (e: CancellationException) {
             _uiState.value = _uiState.value.copy(
                 makingGif = false,
-                message = "GIF 만들기를 취소했습니다."
+                message = context.getString(R.string.msg_gif_cancelled)
             )
         } catch (e: Exception) {
             repository.recordIssue("GIF", e)
             _uiState.value = _uiState.value.copy(
                 makingGif = false,
-                message = "GIF 만들기에 실패했습니다: ${e.message}"
+                message = context.getString(R.string.msg_gif_failed, e.message.orEmpty())
             )
         } finally {
             creationJob = null
@@ -75,7 +80,7 @@ internal fun PhotoViewModel.makeMp4(photos: List<Photo>, preserveOrder: Boolean 
         preserveOrder = preserveOrder
     )
     if (targets.isEmpty()) {
-        _uiState.value = _uiState.value.copy(message = "MP4는 사진만 만들 수 있습니다. 사진을 선택해 주세요.")
+        _uiState.value = _uiState.value.copy(message = context.getString(R.string.msg_mp4_photos_only))
         return
     }
     creationJob = viewModelScope.launch {
@@ -92,18 +97,22 @@ internal fun PhotoViewModel.makeMp4(photos: List<Photo>, preserveOrder: Boolean 
             _uiState.value = _uiState.value.copy(
                 makingVideo = false,
                 videoReady = _uiState.value.videoReady + 1,
-                message = "동영상 MP4 저장 완료 · ${targets.size}장 · ${formatBytes(result.bytes.coerceAtLeast(0L))}"
+                message = context.getString(
+                    R.string.msg_mp4_saved,
+                    targets.size,
+                    formatBytes(result.bytes.coerceAtLeast(0L))
+                )
             )
         } catch (e: CancellationException) {
             _uiState.value = _uiState.value.copy(
                 makingVideo = false,
-                message = "MP4 만들기를 취소했습니다."
+                message = context.getString(R.string.msg_mp4_cancelled)
             )
         } catch (e: Exception) {
             repository.recordIssue("MP4", e)
             _uiState.value = _uiState.value.copy(
                 makingVideo = false,
-                message = "MP4 만들기에 실패했습니다: ${e.message}"
+                message = context.getString(R.string.msg_mp4_failed, e.message.orEmpty())
             )
         } finally {
             creationJob = null

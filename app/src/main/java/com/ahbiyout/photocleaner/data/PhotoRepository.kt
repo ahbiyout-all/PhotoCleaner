@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import com.ahbiyout.photocleaner.R
 import com.ahbiyout.photocleaner.util.HashUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,9 +60,11 @@ class PhotoRepository(
         val reusedFlags = BooleanArray(total)
         val done = AtomicInteger(0)
         val workers = Dispatchers.IO.limitedParallelism(Runtime.getRuntime().availableProcessors().coerceIn(2, 8))
-        val stagePrefix = if (includeVideos) "해시 분석 중…" else "썸네일 해시 분석 중…"
-        val stageSuffix = if (includeVideos) " (사진 ${images.size}장, 동영상 ${videos.size}개)" else ""
-        onStage("$stagePrefix$stageSuffix")
+        if (includeVideos) {
+            onStage(context.getString(R.string.scan_stage_hash_initial, images.size, videos.size))
+        } else {
+            onStage(context.getString(R.string.scan_stage_thumbnail_hash_initial))
+        }
 
         coroutineScope {
             photos.indices.chunked(64).forEach { chunk ->
@@ -107,7 +110,13 @@ class PhotoRepository(
                         val finished = done.incrementAndGet()
                         onProgress(finished, total)
                         if (finished % 25 == 0 || finished == total) {
-                            onStage("$stagePrefix $finished/$total$stageSuffix")
+                            onStage(
+                                if (includeVideos) {
+                                    context.getString(R.string.scan_stage_hash_progress, finished, total, images.size, videos.size)
+                                } else {
+                                    context.getString(R.string.scan_stage_thumbnail_hash_progress, finished, total)
+                                }
+                            )
                         }
                     }
                 }.awaitAll()
@@ -122,8 +131,11 @@ class PhotoRepository(
             .flatten()
             .filter { index -> entries[index]?.sha256.isNullOrEmpty() }
 
-        val fullPrefix = if (includeVideos) "전체 해시 확인 중… (동영상 포함)" else "전체 해시 확인 중…"
-        onStage(fullPrefix)
+        onStage(
+            context.getString(
+                if (includeVideos) R.string.scan_stage_full_hash_with_videos else R.string.scan_stage_full_hash_images
+            )
+        )
         val fullDone = AtomicInteger(0)
         if (candidatesForFullHash.isNotEmpty()) {
             coroutineScope {
@@ -137,7 +149,21 @@ class PhotoRepository(
                             )
                             val finished = fullDone.incrementAndGet()
                             if (finished % 10 == 0 || finished == candidatesForFullHash.size) {
-                                onStage("$fullPrefix $finished/${candidatesForFullHash.size}")
+                                onStage(
+                                    if (includeVideos) {
+                                        context.getString(
+                                            R.string.scan_stage_full_hash_progress_with_videos,
+                                            finished,
+                                            candidatesForFullHash.size
+                                        )
+                                    } else {
+                                        context.getString(
+                                            R.string.scan_stage_full_hash_progress_images,
+                                            finished,
+                                            candidatesForFullHash.size
+                                        )
+                                    }
+                                )
                             }
                         }
                     }.awaitAll()

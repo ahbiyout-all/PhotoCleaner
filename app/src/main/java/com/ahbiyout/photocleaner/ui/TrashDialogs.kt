@@ -132,7 +132,7 @@ internal fun TrashDialogs(
                                             if (entry.mediaKind == "VIDEO") {
                                                 stringResource(
                                                     R.string.trash_video_meta,
-                                                    detectVideoFormat(entry.mimeType, entry.fileName).label,
+                                                    stringResource(detectVideoFormat(entry.mimeType, entry.fileName).labelRes),
                                                     formatBytes(entry.size),
                                                     formatDuration(entry.durationMs),
                                                     daysLeft(entry)

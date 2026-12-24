@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import com.ahbiyout.photocleaner.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -70,7 +71,7 @@ internal class WorkspaceExporter(context: Context) {
     ) {
         val source = File(entry.filePath)
         if (!source.exists()) {
-            throw IllegalStateException("작업공간 파일이 없습니다: ${entry.fileName}")
+            throw IllegalStateException(appContext.getString(R.string.error_missing_workspace_file, entry.fileName))
         }
         val isVideo = entry.mediaKind == "VIDEO" || entry.mimeType.startsWith("video/")
         val mimeType = entry.mimeType.ifBlank {
@@ -96,11 +97,11 @@ internal class WorkspaceExporter(context: Context) {
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val uri = resolver.insert(collection, values)
-                ?: throw IllegalStateException("저장 위치를 만들 수 없습니다: $displayName")
+                ?: throw IllegalStateException(appContext.getString(R.string.error_create_save_location_named, displayName))
             try {
                 resolver.openOutputStream(uri)?.use { output ->
                     source.inputStream().use { input -> copyCancellable(input, output) }
-                } ?: throw IllegalStateException("파일을 열 수 없습니다: $displayName")
+                } ?: throw IllegalStateException(appContext.getString(R.string.error_open_file_named, displayName))
                 val done = ContentValues().apply {
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                 }

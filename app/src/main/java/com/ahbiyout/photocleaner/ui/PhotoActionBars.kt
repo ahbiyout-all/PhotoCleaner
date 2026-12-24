@@ -115,14 +115,14 @@ internal fun PhotoActionBars(
                             TextButton(onClick = {
                                 val pool = if (state.showAllPhotos) visiblePhotos else visibleGroups.flatMap { it.items }
                                 ui.selected = ui.selected + pool.filter { it.mediaKind == MediaKind.VIDEO && videoFormatOf(it) == state.videoFormatFilter }.toSet()
-                            }) { Text(stringResource(R.string.action_select_only_format, state.videoFormatFilter.label)) }
+                            }) { Text(stringResource(R.string.action_select_only_format, stringResource(state.videoFormatFilter.labelRes))) }
                         }
                         item {
                             TextButton(onClick = {
                                 val pool = if (state.showAllPhotos) visiblePhotos else visibleGroups.flatMap { it.items }
                                 val fmtSet = pool.filter { it.mediaKind == MediaKind.VIDEO && videoFormatOf(it) == state.videoFormatFilter }.toSet()
                                 ui.selected = ui.selected - fmtSet
-                            }) { Text(stringResource(R.string.action_clear_format, state.videoFormatFilter.label)) }
+                            }) { Text(stringResource(R.string.action_clear_format, stringResource(state.videoFormatFilter.labelRes))) }
                         }
                     }
                     if (!state.showAllPhotos && visibleGroups.isNotEmpty()) {

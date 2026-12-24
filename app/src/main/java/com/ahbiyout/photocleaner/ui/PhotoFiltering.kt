@@ -1,5 +1,7 @@
 package com.ahbiyout.photocleaner.ui
 
+import android.content.Context
+import com.ahbiyout.photocleaner.R
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
 import com.ahbiyout.photocleaner.data.Photo
@@ -34,7 +36,7 @@ internal fun groupPhotos(items: List<Photo>, similarityThreshold: Int): List<Gro
     )
 }
 
-internal fun filterGroups(state: PhotoViewModel.UiState): List<Grouping.PhotoGroup<Photo>> {
+internal fun filterGroups(state: PhotoViewModel.UiState, context: Context): List<Grouping.PhotoGroup<Photo>> {
     val query = state.query.trim()
     return state.groups.mapNotNull { group ->
         when (state.groupFilter) {
@@ -56,7 +58,7 @@ internal fun filterGroups(state: PhotoViewModel.UiState): List<Grouping.PhotoGro
                 matchesBlur(photo, state.blurMode) &&
                 (photo.size >= state.sizeFilter.minBytes) &&
                 (cutoff == null || photo.dateTaken >= cutoff) &&
-                matchesQuery(photo, query)
+                matchesQuery(photo, query, context)
         }
         val minSize = if (state.blurMode == BlurMode.BLURRY_ONLY) 1 else 2
         if (items.size < minSize) return@mapNotNull null
@@ -64,7 +66,7 @@ internal fun filterGroups(state: PhotoViewModel.UiState): List<Grouping.PhotoGro
     }.sortedWith(groupComparator(state.sort, state.blurMode == BlurMode.BLURRY_ONLY))
 }
 
-internal fun filterPhotos(state: PhotoViewModel.UiState): List<Photo> {
+internal fun filterPhotos(state: PhotoViewModel.UiState, context: Context): List<Photo> {
     val query = state.query.trim()
     val cutoff = state.dateFilter.days?.let {
         System.currentTimeMillis() - it * 24 * 60 * 60 * 1000L
@@ -80,7 +82,7 @@ internal fun filterPhotos(state: PhotoViewModel.UiState): List<Photo> {
             matchesVideoFormat(photo, state.videoFormatFilter) &&
             matchesBlur(photo, state.blurMode) &&
             (photo.size >= state.sizeFilter.minBytes) &&
-            matchesQuery(photo, query)
+            matchesQuery(photo, query, context)
     }
     if (state.blurMode == BlurMode.BLURRY_ONLY) {
         return filtered.sortedBy { it.blurScore }
@@ -96,11 +98,13 @@ internal fun filterPhotos(state: PhotoViewModel.UiState): List<Photo> {
     }
 }
 
-internal fun matchesQuery(photo: Photo, query: String): Boolean {
+internal fun matchesQuery(photo: Photo, query: String, context: Context): Boolean {
     if (query.isEmpty()) return true
     if (photo.name.contains(query, ignoreCase = true)) return true
     if (photo.mimeType.contains(query, ignoreCase = true)) return true
-    val label = if (photo.mediaKind == MediaKind.VIDEO) videoFormatOf(photo).label else "사진"
+    val label = context.getString(
+        if (photo.mediaKind == MediaKind.VIDEO) videoFormatOf(photo).labelRes else R.string.media_image
+    )
     return label.contains(query, ignoreCase = true)
 }
 

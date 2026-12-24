@@ -2,6 +2,7 @@ package com.ahbiyout.photocleaner.ui
 
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
+import com.ahbiyout.photocleaner.R
 import com.ahbiyout.photocleaner.data.Photo
 import com.ahbiyout.photocleaner.data.WorkspaceEntry
 import kotlinx.coroutines.CancellationException
@@ -14,7 +15,7 @@ internal fun PhotoViewModel.refreshWorkspace() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            repository.recordIssue("작업공간", e)
+            repository.recordIssue(context.getString(R.string.scope_workspace), e)
         }
     }
 }
@@ -41,21 +42,21 @@ internal fun PhotoViewModel.copySelectionToWorkspace(photos: List<Photo>) {
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
                 workspaceReady = _uiState.value.workspaceReady + 1,
-                workspaceMessage = "작업공간 준비 완료 · ${entries.size}장 · 다음 작업을 선택하세요.",
-                message = "작업공간에 ${entries.size}장을 복사했습니다."
+                workspaceMessage = context.getString(R.string.msg_workspace_ready, entries.size),
+                message = context.getString(R.string.msg_workspace_copied_count, entries.size)
             )
         } catch (e: CancellationException) {
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
-                workspaceMessage = "작업공간 복사를 취소했습니다. 취소된 복사는 저장되지 않았습니다.",
-                message = "작업공간 복사를 취소했습니다."
+                workspaceMessage = context.getString(R.string.msg_workspace_copy_cancelled_detail),
+                message = context.getString(R.string.msg_workspace_copy_cancelled)
             )
         } catch (e: Exception) {
-            repository.recordIssue("작업공간", e)
+            repository.recordIssue(context.getString(R.string.scope_workspace), e)
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
-                workspaceMessage = "작업공간 복사 실패: ${e.message}",
-                message = "작업공간 복사에 실패했습니다: ${e.message}"
+                workspaceMessage = context.getString(R.string.msg_workspace_copy_failed_detail, e.message.orEmpty()),
+                message = context.getString(R.string.msg_workspace_copy_failed, e.message.orEmpty())
             )
         } finally {
             workspaceCopyJob = null
@@ -74,21 +75,21 @@ internal fun PhotoViewModel.copyAlbumToWorkspace() {
     val bucket = _uiState.value.bucket
     if (bucket == null) {
         _uiState.value = _uiState.value.copy(
-            workspaceMessage = "먼저 앨범(폴더)을 선택하세요."
+            workspaceMessage = context.getString(R.string.msg_workspace_select_album_first)
         )
         return
     }
     val all = _uiState.value.allPhotos
     if (all.isEmpty()) {
         _uiState.value = _uiState.value.copy(
-            workspaceMessage = "먼저 사진을 스캔하세요."
+            workspaceMessage = context.getString(R.string.msg_workspace_scan_first)
         )
         return
     }
     val photos = all.filter { it.bucket == bucket }
     if (photos.isEmpty()) {
         _uiState.value = _uiState.value.copy(
-            workspaceMessage = "선택한 앨범에 복사할 사진이 없습니다."
+            workspaceMessage = context.getString(R.string.msg_workspace_album_empty)
         )
         return
     }
@@ -117,21 +118,21 @@ internal fun PhotoViewModel.importFolderToWorkspace(treeUri: Uri) {
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
                 workspaceReady = _uiState.value.workspaceReady + 1,
-                workspaceMessage = "폴더 복사 완료 · ${entries.size}장 · 다음 작업을 선택하세요.",
-                message = "선택한 폴더의 ${entries.size}장을 작업공간에 복사했습니다."
+                workspaceMessage = context.getString(R.string.msg_folder_copy_done, entries.size),
+                message = context.getString(R.string.msg_folder_copied_count, entries.size)
             )
         } catch (e: CancellationException) {
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
-                workspaceMessage = "폴더 복사를 취소했습니다. 취소된 복사는 저장되지 않았습니다.",
-                message = "폴더 복사를 취소했습니다."
+                workspaceMessage = context.getString(R.string.msg_folder_copy_cancelled_detail),
+                message = context.getString(R.string.msg_folder_copy_cancelled)
             )
         } catch (e: Exception) {
-            repository.recordIssue("작업공간", e)
+            repository.recordIssue(context.getString(R.string.scope_workspace), e)
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
-                workspaceMessage = "폴더 복사 실패: ${e.message}",
-                message = "폴더 복사에 실패했습니다: ${e.message}"
+                workspaceMessage = context.getString(R.string.msg_folder_copy_failed_detail, e.message.orEmpty()),
+                message = context.getString(R.string.msg_folder_copy_failed, e.message.orEmpty())
             )
         } finally {
             workspaceCopyJob = null
@@ -145,7 +146,7 @@ internal fun PhotoViewModel.removeWorkspaceEntry(entry: WorkspaceEntry) {
     viewModelScope.launch {
         workspaceRepository.remove(entry)
         _uiState.value = _uiState.value.copy(
-            workspaceMessage = "작업공간에서 제거했습니다: ${entry.fileName}"
+            workspaceMessage = context.getString(R.string.msg_workspace_removed_item, entry.fileName)
         )
     }
 }
@@ -157,7 +158,7 @@ internal fun PhotoViewModel.removeWorkspaceEntries(entries: List<WorkspaceEntry>
     viewModelScope.launch {
         entries.forEach { workspaceRepository.remove(it) }
         _uiState.value = _uiState.value.copy(
-            workspaceMessage = "작업공간에서 ${entries.size}개를 제거했습니다."
+            workspaceMessage = context.getString(R.string.msg_workspace_removed_count, entries.size)
         )
     }
 }
@@ -167,7 +168,7 @@ internal fun PhotoViewModel.clearWorkspace() {
     if (_uiState.value.makingGif || _uiState.value.makingVideo) return
     viewModelScope.launch {
         workspaceRepository.clear()
-        _uiState.value = _uiState.value.copy(workspaceMessage = "작업공간을 비웠습니다.")
+        _uiState.value = _uiState.value.copy(workspaceMessage = context.getString(R.string.msg_workspace_emptied))
     }
 }
 
@@ -184,7 +185,7 @@ internal fun PhotoViewModel.saveWorkspaceToOutputFolder(entries: List<WorkspaceE
         copyingToWorkspace = true,
         workspaceProgress = 0,
         workspaceTotal = entries.size,
-        workspaceMessage = "완료 폴더에 저장 중… (날짜/작업별 하위 폴더)",
+        workspaceMessage = context.getString(R.string.msg_workspace_saving_to_output),
         message = null
     )
     workspaceCopyJob = viewModelScope.launch {
@@ -197,23 +198,23 @@ internal fun PhotoViewModel.saveWorkspaceToOutputFolder(entries: List<WorkspaceE
             }
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
-                workspaceMessage = "완료 폴더의 날짜/작업별 폴더에 ${saved}개를 저장했습니다. 작업공간 복사본은 그대로 있습니다.",
-                message = "완료 폴더에 ${saved}개를 저장했습니다."
+                workspaceMessage = context.getString(R.string.msg_output_saved_detail, saved),
+                message = context.getString(R.string.msg_output_saved, saved)
             )
         } catch (e: CancellationException) {
             val done = _uiState.value.workspaceProgress
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
-                workspaceMessage = "완료 폴더 저장을 취소했습니다. 이미 저장된 ${done}개는 유지됩니다.",
-                message = "완료 폴더 저장을 취소했습니다."
+                workspaceMessage = context.getString(R.string.msg_output_save_cancelled_detail, done),
+                message = context.getString(R.string.msg_output_save_cancelled)
             )
         } catch (e: Exception) {
-            repository.recordIssue("완료 폴더 저장", e)
+            repository.recordIssue(context.getString(R.string.scope_export_output), e)
             val done = _uiState.value.workspaceProgress
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
-                workspaceMessage = "완료 폴더 저장 실패 (저장된 ${done}개 이전 항목은 유지됨): ${e.message}",
-                message = "완료 폴더 저장에 실패했습니다: ${e.message}"
+                workspaceMessage = context.getString(R.string.msg_output_save_failed_detail, done, e.message.orEmpty()),
+                message = context.getString(R.string.msg_output_save_failed, e.message.orEmpty())
             )
         } finally {
             workspaceCopyJob = null

@@ -177,7 +177,7 @@ internal fun WorkspaceDialog(
                                 FilterChip(
                                     selected = ui.workspaceFormatFilter == format,
                                     onClick = { ui.workspaceFormatFilter = format },
-                                    label = { Text(stringResource(R.string.video_format_chip, format.label, count, formatBytes(size))) }
+                                    label = { Text(stringResource(R.string.video_format_chip, stringResource(format.labelRes), count, formatBytes(size))) }
                                 )
                             }
                         }
@@ -192,7 +192,7 @@ internal fun WorkspaceDialog(
                                         ui.workspaceSelected = emptySet()
                                     },
                                     enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo
-                                ) { Text(stringResource(R.string.action_keep_only_format, ui.workspaceFormatFilter.label)) }
+                                ) { Text(stringResource(R.string.action_keep_only_format, stringResource(ui.workspaceFormatFilter.labelRes))) }
                             }
                         }
                     }
@@ -249,7 +249,7 @@ internal fun WorkspaceDialog(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("${index + 1}. ${entry.fileName}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         val meta = if (entry.mediaKind == "VIDEO") {
-                                            "${detectVideoFormat(entry.mimeType, entry.fileName).label} · ${formatBytes(entry.size)} · ${formatDuration(entry.durationMs)}"
+                                            "${stringResource(detectVideoFormat(entry.mimeType, entry.fileName).labelRes)} · ${formatBytes(entry.size)} · ${formatDuration(entry.durationMs)}"
                                         } else {
                                             "${formatBytes(entry.size)} · ${entry.width}x${entry.height}"
                                         }

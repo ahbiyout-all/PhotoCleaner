@@ -147,7 +147,7 @@ internal fun ColumnScope.PhotoListContent(
                                                 modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                                             ) {
                                                 Text(
-                                                    "${videoFormatOf(photo).label} ${formatDuration(photo.durationMs)}",
+                                                    "${stringResource(videoFormatOf(photo).labelRes)} ${formatDuration(photo.durationMs)}",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onPrimary,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -276,7 +276,7 @@ internal fun GroupCard(
                                     color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
                                     modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
                                 ) {
-                                    val fmt = videoFormatOf(photo).label
+                                    val fmt = stringResource(videoFormatOf(photo).labelRes)
                                     Text(
                                         if (photo.durationMs > 0) "$fmt ${formatDuration(photo.durationMs)}" else fmt,
                                         style = MaterialTheme.typography.labelSmall,

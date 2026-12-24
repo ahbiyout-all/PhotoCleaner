@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import com.ahbiyout.photocleaner.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -43,7 +44,7 @@ class Mp4Creator(private val context: Context) {
         photos: List<Photo>,
         onProgress: (Int, Int) -> Unit
     ): Mp4Result = withContext(Dispatchers.IO) {
-        if (photos.isEmpty()) throw IllegalArgumentException("사진이 선택되지 않았습니다.")
+        if (photos.isEmpty()) throw IllegalArgumentException(context.getString(R.string.error_no_photos_selected))
 
         // 순서는 호출자(ViewModel)가 결정합니다. 작업공간 순서를 그대로 유지하기 위함입니다.
         val targets = photos
@@ -51,7 +52,7 @@ class Mp4Creator(private val context: Context) {
         val totalFrames = targets.size * framesPerPhoto
 
         val firstBitmap = decodeSampled(targets[0].uri, MAX_SOURCE_DIM)
-            ?: throw IllegalStateException("이미지를 읽을 수 없습니다.")
+            ?: throw IllegalStateException(context.getString(R.string.error_read_image))
         val (frameWidth, frameHeight) = evenDimensions(firstBitmap)
         firstBitmap.recycle()
 
@@ -419,7 +420,7 @@ class Mp4Creator(private val context: Context) {
             return if (uri != null && pfd != null) {
                 MediaMuxer(pfd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             } else {
-                val targetFile = file ?: throw IllegalStateException("저장 위치를 만들 수 없습니다.")
+                val targetFile = file ?: throw IllegalStateException(context.getString(R.string.error_create_save_location))
                 MediaMuxer(targetFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             }
         }
@@ -480,9 +481,9 @@ class Mp4Creator(private val context: Context) {
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("저장 위치를 만들 수 없습니다.")
+                ?: throw IllegalStateException(context.getString(R.string.error_create_save_location))
             val pfd = resolver.openFileDescriptor(uri, "rw")
-                ?: throw IllegalStateException("파일을 열 수 없습니다.")
+                ?: throw IllegalStateException(context.getString(R.string.error_open_file))
             Mp4Destination(uri, uri.toString(), null, pfd)
         } else {
             @Suppress("DEPRECATION")

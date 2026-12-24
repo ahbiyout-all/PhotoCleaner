@@ -1,43 +1,46 @@
 package com.ahbiyout.photocleaner.ui
 
-enum class SortMode(val label: String) {
-    DATE_DESC("최신순"),
-    SIZE_DESC("용량순"),
-    DURATION_DESC("길이순"),
-    NAME_ASC("이름순"),
-    FORMAT_ASC("형식순")
+import androidx.annotation.StringRes
+import com.ahbiyout.photocleaner.R
+
+enum class SortMode(@StringRes val labelRes: Int) {
+    DATE_DESC(R.string.sort_mode_date_desc),
+    SIZE_DESC(R.string.sort_mode_size_desc),
+    DURATION_DESC(R.string.sort_mode_duration_desc),
+    NAME_ASC(R.string.sort_mode_name_asc),
+    FORMAT_ASC(R.string.sort_mode_format_asc)
 }
 
-enum class DateFilter(val label: String, val days: Long?) {
-    ALL("전체기간", null),
-    TODAY("오늘", 1),
-    WEEK("7일", 7),
-    MONTH("30일", 30)
+enum class DateFilter(@StringRes val labelRes: Int, val days: Long?) {
+    ALL(R.string.date_filter_all, null),
+    TODAY(R.string.date_filter_today, 1),
+    WEEK(R.string.date_filter_week, 7),
+    MONTH(R.string.date_filter_month, 30)
 }
 
-enum class GroupFilter(val label: String) {
-    ALL("모든 그룹"),
-    EXACT("완전중복"),
-    SIMILAR("유사")
+enum class GroupFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.group_filter_all),
+    EXACT(R.string.group_filter_exact),
+    SIMILAR(R.string.group_filter_similar)
 }
 
-enum class SizeFilter(val label: String, val minBytes: Long) {
-    ALL("전체", 0L),
-    MB1("1MB 이상", 1_000_000L),
-    MB5("5MB 이상", 5_000_000L),
-    MB10("10MB 이상", 10_000_000L)
+enum class SizeFilter(@StringRes val labelRes: Int, val minBytes: Long) {
+    ALL(R.string.size_filter_all, 0L),
+    MB1(R.string.size_filter_1mb, 1_000_000L),
+    MB5(R.string.size_filter_5mb, 5_000_000L),
+    MB10(R.string.size_filter_10mb, 10_000_000L)
 }
 
-enum class BlurMode(val label: String) {
-    ALL("전체"),
-    BLURRY_ONLY("흐린 사진만"),
-    SHARP_ONLY("선명한 사진만")
+enum class BlurMode(@StringRes val labelRes: Int) {
+    ALL(R.string.blur_mode_all),
+    BLURRY_ONLY(R.string.blur_mode_blurry_only),
+    SHARP_ONLY(R.string.blur_mode_sharp_only)
 }
 
-enum class MediaFilter(val label: String) {
-    ALL("전체"),
-    PHOTOS("사진만"),
-    VIDEOS("동영상만")
+enum class MediaFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.media_filter_all),
+    PHOTOS(R.string.media_filter_photos),
+    VIDEOS(R.string.media_filter_videos)
 }
 
 
