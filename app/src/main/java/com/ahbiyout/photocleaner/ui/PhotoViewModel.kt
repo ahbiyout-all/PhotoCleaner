@@ -81,6 +81,7 @@ class PhotoViewModel(
         val similarityThreshold: Int = 5,
         val trashRetentionDays: Int = 30,
         val includeVideos: Boolean = false,
+        val controlsExpanded: Boolean = false,
         val excludedBuckets: Set<String> = emptySet(),
         val lastTrashBatchCount: Int = 0,
         val needsRescan: Boolean = false,
@@ -128,7 +129,8 @@ class PhotoViewModel(
                 _uiState.value = _uiState.value.copy(
                     similarityThreshold = settings.similarityThreshold,
                     trashRetentionDays = settings.trashRetentionDays,
-                    includeVideos = settings.includeVideos
+                    includeVideos = settings.includeVideos,
+                    controlsExpanded = settings.controlsExpanded
                 )
                 if (changed && current.allPhotos.isNotEmpty() && !current.scanning) {
                     regroupAll()
@@ -325,6 +327,12 @@ class PhotoViewModel(
             sort = SortMode.DURATION_DESC,
             blurMode = BlurMode.ALL
         )
+    }
+
+    fun setControlsExpanded(value: Boolean) {
+        // 토글은 즉시 반영하고, 선택은 다음 실행에도 유지되도록 저장합니다.
+        _uiState.value = _uiState.value.copy(controlsExpanded = value)
+        viewModelScope.launch { repository.setControlsExpanded(value) }
     }
 
     fun setIncludeVideos(value: Boolean) {

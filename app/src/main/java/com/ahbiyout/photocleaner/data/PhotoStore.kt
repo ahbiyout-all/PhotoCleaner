@@ -40,7 +40,8 @@ data class DeleteRecord(
 data class AppSettings(
     val similarityThreshold: Int = 5,
     val trashRetentionDays: Int = 30,
-    val includeVideos: Boolean = false
+    val includeVideos: Boolean = false,
+    val controlsExpanded: Boolean = false
 )
 
 /** 해시 캐시와 삭제 기록을 DataStore에 보관합니다. */
@@ -57,7 +58,8 @@ class PhotoStore(context: Context) {
         AppSettings(
             similarityThreshold = (prefs[SIMILARITY_KEY] ?: 5).coerceIn(1, 20),
             trashRetentionDays = (prefs[RETENTION_KEY] ?: 30).let { if (it in listOf(7, 30, 60)) it else 30 },
-            includeVideos = prefs[INCLUDE_VIDEOS_KEY] ?: false
+            includeVideos = prefs[INCLUDE_VIDEOS_KEY] ?: false,
+            controlsExpanded = prefs[CONTROLS_EXPANDED_KEY] ?: false
         )
     }
 
@@ -117,6 +119,10 @@ class PhotoStore(context: Context) {
         dataStore.edit { prefs -> prefs[INCLUDE_VIDEOS_KEY] = value }
     }
 
+    suspend fun setControlsExpanded(value: Boolean) {
+        dataStore.edit { prefs -> prefs[CONTROLS_EXPANDED_KEY] = value }
+    }
+
     suspend fun setExcludedBuckets(values: Set<String>) {
         dataStore.edit { prefs -> prefs[EXCLUDED_BUCKETS_KEY] = values }
     }
@@ -128,6 +134,7 @@ class PhotoStore(context: Context) {
         private val RETENTION_KEY = intPreferencesKey("trash_retention_days")
         private val EXCLUDED_BUCKETS_KEY = stringSetPreferencesKey("excluded_buckets")
         private val INCLUDE_VIDEOS_KEY = booleanPreferencesKey("include_videos")
+        private val CONTROLS_EXPANDED_KEY = booleanPreferencesKey("controls_expanded")
         private val CACHE_VERSION_KEY = intPreferencesKey("cache_version")
 
         /** 해시 계산 방식이 바뀔 때 올립니다. (2: 동영상 다중 프레임 해시, 3: 프레임 5개) */

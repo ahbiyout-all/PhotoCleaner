@@ -151,7 +151,7 @@ class PhotoRepository(
         store.writeCache(cacheToSave)
 
         val resultPhotos = photos.mapIndexed { index, photo ->
-            val entry = entries[index] ?: CacheEntry(size = photo.size, dateModified = photo.dateModified, sha256 = "")
+            val entry = entries[index] ?: CacheEntry(size = photo.size, dateModified = photo.dateModified, sha256 = "", dHash = 0L)
             photo.copy(
                 sha256 = entry.sha256,
                 dHash = entry.dHash,
@@ -370,6 +370,8 @@ class PhotoRepository(
     suspend fun setTrashRetentionDays(value: Int) = store.setTrashRetentionDays(value)
 
     suspend fun setIncludeVideos(value: Boolean) = store.setIncludeVideos(value)
+
+    suspend fun setControlsExpanded(value: Boolean) = store.setControlsExpanded(value)
 
     suspend fun setExcludedBuckets(values: Set<String>) = store.setExcludedBuckets(values)
 

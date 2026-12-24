@@ -202,6 +202,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
         if (state.resetSignal > 0) {
             ui.selected = emptySet()
             ui.showSelectedOnly = false
+            ui.advancedFiltersExpanded = false
             ui.sequenceChoices = emptyList()
             ui.showSequences = false
             ui.sequenceInfo = null
@@ -216,8 +217,11 @@ fun PhotoScreen(vm: PhotoViewModel) {
             TopAppBar(
                 title = { Text("사진 정리 · 중복/EXIF") },
                 actions = {
-                    TextButton(onClick = { ui.controlsExpanded = !ui.controlsExpanded }) {
-                        Text(if (ui.controlsExpanded) "메뉴 접기" else "메뉴 펼치기")
+                    TextButton(onClick = {
+                        if (state.controlsExpanded) ui.advancedFiltersExpanded = false
+                        vm.setControlsExpanded(!state.controlsExpanded)
+                    }) {
+                        Text(if (state.controlsExpanded) "메뉴 접기" else "메뉴 펼치기")
                     }
                 }
             )

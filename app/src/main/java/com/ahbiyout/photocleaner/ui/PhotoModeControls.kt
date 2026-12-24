@@ -92,7 +92,7 @@ internal fun PhotoModeControls(
     onScanClick: () -> Unit
 ) {
     val context = LocalContext.current
-    if (ui.controlsExpanded) {
+    if (state.controlsExpanded) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -138,7 +138,23 @@ internal fun PhotoModeControls(
             )
         }
     } else {
-        // 접힌 상태: 최소 정보만 표시
+        // 접힌 상태: 최소 정보만 표시.
+        // 첫 실행(결과 없음)이나 스캔 중에는 주 동작인 스캔 버튼을 항상 보여줍니다.
+        if (state.allPhotos.isEmpty() || state.scanning) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Button(
+                    onClick = onScanClick,
+                    enabled = !state.movingToTrash && !state.copyingToWorkspace,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (state.scanning) "스캔 취소" else "스캔 시작", maxLines = 1)
+                }
+            }
+        }
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()

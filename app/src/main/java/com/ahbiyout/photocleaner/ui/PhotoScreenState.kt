@@ -28,7 +28,7 @@ internal class PhotoScreenState {
     var checkedSequences by mutableStateOf<Set<Int>>(emptySet())
     var editingSequence by mutableStateOf<List<Photo>?>(null)
     var includedInEdit by mutableStateOf<Set<Photo>>(emptySet())
-    var controlsExpanded by mutableStateOf(true)
+    var advancedFiltersExpanded by mutableStateOf(false)
     var showSelectedOnly by mutableStateOf(false)
 
     var workspaceSelected by mutableStateOf(setOf<String>())
