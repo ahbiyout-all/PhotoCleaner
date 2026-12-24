@@ -8,7 +8,7 @@
   - 업로드 키 생성 예:
     `keytool -genkeypair -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
 - [x] AAB(`bundleRelease`) 빌드 확인 (GitHub Actions에서 매 빌드 생성)
-- [x] `versionCode` / `versionName` 릴리스 정책 확정 (`2` / `1.1.0`, 업로드마다 versionCode 증가)
+- [x] `versionCode` / `versionName` 릴리스 정책 확정 (`3` / `1.1.1`, 업로드마다 versionCode 증가)
 - [ ] 개인정보처리방침 URL 준비 (`PRIVACY_POLICY.md` 초안 기반)
   - 게시본 준비됨: `docs/privacy.html` (GitHub Pages에서 `/docs` 활성화 후 URL 확정)
 - [ ] Play Console 데이터 보안(Data Safety) 작성

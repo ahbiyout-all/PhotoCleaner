@@ -358,7 +358,7 @@ class WorkspaceRepository(context: Context) {
                     }
                 )
             }
-            indexFile.writeText(array.toString())
+            writeTextAtomically(indexFile, array.toString())
         } catch (e: Exception) {
             // 인덱스 저장 실패는 작업공간 사용을 막지 않습니다.
         }

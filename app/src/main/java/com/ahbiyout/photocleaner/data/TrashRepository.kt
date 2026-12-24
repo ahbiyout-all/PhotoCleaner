@@ -1,8 +1,10 @@
 package com.ahbiyout.photocleaner.data
 
+import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -291,13 +293,21 @@ class TrashRepository(context: Context) {
     }
 
     private fun hasReadPermission(): Boolean {
-        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            android.Manifest.permission.READ_MEDIA_IMAGES
-        } else {
-            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        val permissions = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            )
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO
+            )
+            else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
-        return appContext.checkSelfPermission(permission) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
+        return permissions.any {
+            appContext.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+        }
     }
 
     private fun originalExists(uri: String): Boolean = try {
@@ -337,7 +347,9 @@ class TrashRepository(context: Context) {
                             originalPath = obj.optString("originalPath").takeIf { it.isNotEmpty() },
                             deletedAt = obj.optLong("deletedAt"),
                             expiresAt = obj.optLong("expiresAt"),
-                            confirmed = obj.optBoolean("confirmed", true)
+                            confirmed = obj.optBoolean("confirmed", true),
+                            mediaKind = obj.optString("mediaKind", "IMAGE").ifBlank { "IMAGE" },
+                            durationMs = obj.optLong("durationMs", 0L)
                         )
                     )
                 }
@@ -369,10 +381,12 @@ class TrashRepository(context: Context) {
                         put("deletedAt", entry.deletedAt)
                         put("expiresAt", entry.expiresAt)
                         put("confirmed", entry.confirmed)
+                        put("mediaKind", entry.mediaKind)
+                        put("durationMs", entry.durationMs)
                     }
                 )
             }
-            indexFile.writeText(array.toString())
+            writeTextAtomically(indexFile, array.toString())
         } catch (e: Exception) {
             // 인덱스 저장 실패는 앱 동작을 막지 않습니다.
         }

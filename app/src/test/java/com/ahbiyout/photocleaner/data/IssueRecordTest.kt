@@ -61,6 +61,18 @@ class IssueRecordTest {
     }
 
     @Test
+    fun appendCoercesNonPositiveLimitToOneEntry() {
+        val stored = setOf(
+            IssueCodec.encode(IssueRecord(1L, "스캔", "이전 오류")),
+            IssueCodec.encode(IssueRecord(2L, "스캔", "더 이전 오류"))
+        )
+        val result = IssueCodec.append(stored, IssueRecord(3L, "GIF", "최신 오류"), maxEntries = 0)
+        val decoded = result.mapNotNull(IssueCodec::decode)
+        assertEquals(1, decoded.size)
+        assertEquals(3L, decoded.single().time)
+    }
+
+    @Test
     fun appendSkipsCorruptExistingValues() {
         val stored = IssueCodec.append(
             setOf("broken", "1\u001f스캔\u001f기존"),

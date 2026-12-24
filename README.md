@@ -40,11 +40,9 @@ Android 기기에 저장된 사진을 **중복·유사 사진 기준으로 비�
 2. Android Studio에서 **File → Open** → 이 폴더(`PhotoCleaner`) 선택
 3. Gradle 동기화 후 **Build → Generate Signed Bundle / APK** 또는 실행 버튼으로 기기에 설치
 
-> 이 작업 환경에는 Java/Gradle/Android SDK가 없어 컴파일 검증은 하지 못했습니다.
-> Android Studio에서 열어 동기화하면서 오류가 나면 알려주세요.
->
-> `gradle-wrapper.jar` 파일은 포함하지 않았습니다. Android Studio가 wrapper 오류를 내면
-> `gradle/wrapper` 폴더를 지우고 다시 동기화(또는 `gradle wrapper` 실행)하면 됩니다.
+> Gradle wrapper 8.11.1이 포함되어 있으며, push할 때마다 GitHub Actions CI에서
+> 단위 테스트·Robolectric UI 스모크 테스트·lint·debug APK·release AAB 빌드를 검증합니다.
+> 로컬에 Java/Gradle/Android SDK가 없어도 CI 결과를 확인할 수 있습니다.
 
 ## 모바일에서 빌드하기 (GitHub Actions)
 
@@ -57,7 +55,7 @@ PC에 Android Studio가 없어도 **폰 브라우저만으로 APK**를 받을 �
 4. ZIP 안의 `app-debug.apk`를 폰으로 옮겨 설치합니다.
    - 설치 시 "출처를 알 수 없는 앱" 허용을 켜야 합니다.
 
-> 이 워크플로는 `gradle-wrapper.jar` 없이 동작하도록 `gradle 8.7`을 직접 설치해 빌드합니다.
+> 이 워크플로는 JDK 17과 Gradle 8.11.1(`setup-gradle`), Android SDK 36을 준비한 뒤 wrapper로 테스트·lint·빌드를 실행합니다. 실패 시 테스트/lint 리포트와 GitHub 주석을 남깁니다.
 
 ## Termux에서 GitHub 업로드 (토큰 없이 SSH)
 
@@ -78,7 +76,7 @@ bash push_to_github.sh
 ./gradlew test      # JVM 단위 테스트 + Robolectric Compose UI 스모크 테스트
 ```
 
-Android 클래스 없이 검증할 수 있도록 `Grouping`·필터 상태 전환·오류 리포트 포맷·완료 폴더 이름 할당은 순수 함수로 분리되어 있습니다. `MainActivitySmokeTest`는 Robolectric으로 실제 Compose 화면의 상단 바·스캔 버튼·메뉴 펼침/접힘과 정렬 드롭다운의 리소스 라벨 표시·선택을 검증합니다.
+Android 클래스 없이 검증할 수 있도록 `Grouping`·필터 상태 전환·오류 리포트 포맷·완료 폴더 이름 할당은 순수 함수로 분리되어 있습니다. `MainActivitySmokeTest`는 Robolectric으로 실제 Compose 화면의 상단 바·스캔 버튼·메뉴 펼침/접힘과 정렬 드롭다운의 리소스 라벨 표시·선택을 검증합니다. `TrashRepositoryTest`는 휴지통 인덱스의 동영상 메타데이터 보존과 레거시 인덱스 기본값 처리를 확인합니다.
 
 ## 권한
 
