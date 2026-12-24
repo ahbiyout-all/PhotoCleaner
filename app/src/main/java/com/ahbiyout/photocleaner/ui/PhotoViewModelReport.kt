@@ -63,7 +63,7 @@ internal fun PhotoViewModel.buildCleanupReport(): String {
             val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(r.time))
             appendLine(context.getString(R.string.report_delete_log_item, time, status, r.name, formatBytes(r.size)))
         }
-        if (s.deleteLog.isEmpty()) appendLine(context.getString(R.string.report_none))
+        if (s.deleteLog.isEmpty()) appendLine(context.getString(R.string.report_delete_log_empty))
         appendLine()
         appendLine(context.getString(R.string.report_section_top_groups))
         groups.take(20).forEachIndexed { i, g ->

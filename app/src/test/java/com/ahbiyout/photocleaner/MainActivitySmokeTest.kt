@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h891dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MainActivitySmokeTest {
 
@@ -27,5 +27,18 @@ class MainActivitySmokeTest {
         compose.onNodeWithText(activity.getString(R.string.action_expand_menu)).performClick()
         compose.onNodeWithText(activity.getString(R.string.action_collapse_menu)).assertIsDisplayed()
         compose.onNodeWithText(activity.getString(R.string.action_find_sequences)).assertIsDisplayed()
+    }
+
+    @Test
+    fun sortDropdownShowsLocalizedEnumLabelsAndAppliesSelection() {
+        val activity = compose.activity
+        val sortLabel = activity.getString(R.string.filter_sort)
+        val newest = activity.getString(R.string.sort_mode_date_desc)
+        val bySize = activity.getString(R.string.sort_mode_size_desc)
+
+        compose.onNodeWithText(activity.getString(R.string.action_expand_menu)).performClick()
+        compose.onNodeWithText(activity.getString(R.string.filter_dropdown_value, sortLabel, newest)).performClick()
+        compose.onNodeWithText(bySize).performClick()
+        compose.onNodeWithText(activity.getString(R.string.filter_dropdown_value, sortLabel, bySize)).assertIsDisplayed()
     }
 }
