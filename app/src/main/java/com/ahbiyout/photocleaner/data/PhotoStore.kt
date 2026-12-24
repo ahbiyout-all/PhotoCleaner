@@ -62,6 +62,12 @@ class PhotoStore(context: Context) {
             .sortedByDescending { it.time }
     }
 
+    val issueLog: Flow<List<IssueRecord>> = dataStore.data.map { prefs ->
+        (prefs[ISSUE_LOG_KEY] ?: emptySet())
+            .mapNotNull(IssueCodec::decode)
+            .sortedByDescending { it.time }
+    }
+
     val settings: Flow<AppSettings> = dataStore.data.map { prefs ->
         AppSettings(
             similarityThreshold = (prefs[SIMILARITY_KEY] ?: 5).coerceIn(1, 20),
@@ -117,6 +123,20 @@ class PhotoStore(context: Context) {
         dataStore.edit { prefs -> prefs.remove(LOG_KEY) }
     }
 
+    suspend fun appendIssue(record: IssueRecord) {
+        dataStore.edit { prefs ->
+            prefs[ISSUE_LOG_KEY] = IssueCodec.append(
+                existing = prefs[ISSUE_LOG_KEY].orEmpty(),
+                record = record,
+                maxEntries = MAX_ISSUES
+            )
+        }
+    }
+
+    suspend fun clearIssueLog() {
+        dataStore.edit { prefs -> prefs.remove(ISSUE_LOG_KEY) }
+    }
+
     suspend fun clearCache() {
         hashCache.clear()
         legacyCacheChecked = true
@@ -152,6 +172,7 @@ class PhotoStore(context: Context) {
         private val LEGACY_CACHE_KEY = stringSetPreferencesKey("hash_cache")
         private val LEGACY_CACHE_VERSION_KEY = intPreferencesKey("cache_version")
         private val LOG_KEY = stringSetPreferencesKey("delete_log")
+        private val ISSUE_LOG_KEY = stringSetPreferencesKey("issue_log")
         private val SIMILARITY_KEY = intPreferencesKey("similarity_threshold")
         private val RETENTION_KEY = intPreferencesKey("trash_retention_days")
         private val EXCLUDED_BUCKETS_KEY = stringSetPreferencesKey("excluded_buckets")
@@ -163,5 +184,6 @@ class PhotoStore(context: Context) {
         private const val CACHE_VERSION = 3
         private const val MAX_CACHE = 200_000
         private const val MAX_LOG = 100
+        private const val MAX_ISSUES = 50
     }
 }

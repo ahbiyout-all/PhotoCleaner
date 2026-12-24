@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.lifecycle.viewModelScope
 import com.ahbiyout.photocleaner.data.Photo
 import com.ahbiyout.photocleaner.data.TrashEntry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 internal fun PhotoViewModel.undoLastTrashMove() {
@@ -53,7 +54,12 @@ internal fun PhotoViewModel.delete(photos: List<Photo>) {
                 movingToTrash = false,
                 message = "휴지통으로 옮겼습니다. 시스템 확인 창에서 삭제를 승인해 주세요."
             )
-            val sender = runCatching { repository.createDeleteIntentSender(photos) }.getOrNull()
+            val sender = try {
+                repository.createDeleteIntentSender(photos)
+            } catch (e: Exception) {
+                repository.recordIssue("휴지통", e)
+                null
+            }
             when {
                 sender != null -> _deleteRequest.tryEmit(sender)
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> {
@@ -90,6 +96,7 @@ internal fun PhotoViewModel.delete(photos: List<Photo>) {
                 }
             }
         } catch (e: Exception) {
+            repository.recordIssue("휴지통", e)
             if (entries.isNotEmpty()) trashRepository.discardTrash(entries)
             pendingDelete = emptyList()
             pendingTrashEntries = emptyList()
@@ -127,7 +134,19 @@ internal fun PhotoViewModel.onDeleteResult(success: Boolean) {
 
 internal fun PhotoViewModel.restoreTrash(entry: TrashEntry) {
     viewModelScope.launch {
-        val ok = trashRepository.restore(entry)
+        var issueRecorded = false
+        val ok = try {
+            trashRepository.restore(entry)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            issueRecorded = true
+            repository.recordIssue("휴지통", e)
+            false
+        }
+        if (!ok && !issueRecorded) {
+            repository.recordIssue("휴지통", IllegalStateException("휴지통 항목 복원 실패"))
+        }
         _uiState.value = _uiState.value.copy(
             message = if (ok) "복원했습니다: ${entry.fileName}" else "복원하지 못했습니다: ${entry.fileName}"
         )
@@ -152,7 +171,13 @@ internal fun PhotoViewModel.emptyTrash() {
 /** 휴지통을 열 때 만료된 항목을 정리하고 목록을 새로고칩니다. */
 internal fun PhotoViewModel.refreshTrash() {
     viewModelScope.launch {
-        runCatching { trashRepository.initialize() }
+        try {
+            trashRepository.initialize()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            repository.recordIssue("휴지통", e)
+        }
     }
 }
 

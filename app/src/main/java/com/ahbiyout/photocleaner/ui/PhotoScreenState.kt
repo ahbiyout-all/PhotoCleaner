@@ -19,6 +19,7 @@ internal class PhotoScreenState {
     var showWorkspace by mutableStateOf(false)
     var showReset by mutableStateOf(false)
     var showPrivacy by mutableStateOf(false)
+    var showIssues by mutableStateOf(false)
     var showReview by mutableStateOf(false)
     var reviewGroupIndex by mutableStateOf(0)
     var bucketExpanded by mutableStateOf(false)

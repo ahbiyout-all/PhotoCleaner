@@ -7,6 +7,7 @@ import com.ahbiyout.photocleaner.data.DeleteRecord
 import com.ahbiyout.photocleaner.data.ExifInfo
 import com.ahbiyout.photocleaner.data.GifCreator
 import com.ahbiyout.photocleaner.data.Grouping
+import com.ahbiyout.photocleaner.data.IssueRecord
 import com.ahbiyout.photocleaner.data.Mp4Creator
 import com.ahbiyout.photocleaner.data.MediaKind
 import com.ahbiyout.photocleaner.data.Photo
@@ -63,6 +64,7 @@ class PhotoViewModel(
         val videoReady: Int = 0,
         val bucket: String? = null,
         val deleteLog: List<DeleteRecord> = emptyList(),
+        val issueLog: List<IssueRecord> = emptyList(),
         val trashEntries: List<TrashEntry> = emptyList(),
         val movingToTrash: Boolean = false,
         val trashProgress: Int = 0,
@@ -105,13 +107,30 @@ class PhotoViewModel(
             }
         }
         viewModelScope.launch {
-            runCatching { trashRepository.initialize() }
+            repository.issueLog.collect { log ->
+                _uiState.value = _uiState.value.copy(issueLog = log)
+            }
+        }
+        viewModelScope.launch {
+            try {
+                trashRepository.initialize()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                repository.recordIssue("휴지통", e)
+            }
             trashRepository.entries.collect { entries ->
                 _uiState.value = _uiState.value.copy(trashEntries = entries)
             }
         }
         viewModelScope.launch {
-            runCatching { workspaceRepository.initialize() }
+            try {
+                workspaceRepository.initialize()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                repository.recordIssue("작업공간", e)
+            }
             workspaceRepository.entries.collect { entries ->
                 _uiState.value = _uiState.value.copy(workspaceEntries = entries)
             }
@@ -189,6 +208,7 @@ class PhotoViewModel(
                     message = "스캔을 취소했습니다."
                 )
             } catch (e: Exception) {
+                repository.recordIssue("스캔", e)
                 _uiState.value = _uiState.value.copy(
                     scanning = false,
                     scanStage = "",
@@ -333,6 +353,13 @@ class PhotoViewModel(
         viewModelScope.launch {
             repository.clearLog()
             _uiState.value = _uiState.value.copy(message = "삭제 기록을 초기화했습니다.")
+        }
+    }
+
+    fun clearIssueLog() {
+        viewModelScope.launch {
+            repository.clearIssueLog()
+            _uiState.value = _uiState.value.copy(message = "오류 기록을 비웠습니다.")
         }
     }
 

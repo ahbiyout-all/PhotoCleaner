@@ -55,6 +55,7 @@ internal fun PhotoViewModel.makeGif(photos: List<Photo>, preserveOrder: Boolean 
                 message = "GIF 만들기를 취소했습니다."
             )
         } catch (e: Exception) {
+            repository.recordIssue("GIF", e)
             _uiState.value = _uiState.value.copy(
                 makingGif = false,
                 message = "GIF 만들기에 실패했습니다: ${e.message}"
@@ -99,6 +100,7 @@ internal fun PhotoViewModel.makeMp4(photos: List<Photo>, preserveOrder: Boolean 
                 message = "MP4 만들기를 취소했습니다."
             )
         } catch (e: Exception) {
+            repository.recordIssue("MP4", e)
             _uiState.value = _uiState.value.copy(
                 makingVideo = false,
                 message = "MP4 만들기에 실패했습니다: ${e.message}"

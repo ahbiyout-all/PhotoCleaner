@@ -32,6 +32,7 @@ class PhotoRepository(
     private val resolver: ContentResolver = context.contentResolver
 
     val deleteLog: Flow<List<DeleteRecord>> = store.deleteLog
+    val issueLog: Flow<List<IssueRecord>> = store.issueLog
     val settings = store.settings
     val excludedBuckets = store.excludedBuckets
 
@@ -362,6 +363,13 @@ class PhotoRepository(
     }
 
     suspend fun clearLog() = store.clearLog()
+
+    /** 오류 한 건을 마스킹해 기기 내부에만 기록합니다. 기록 실패가 원래 오류 처리를 방해하지 않게 합니다. */
+    suspend fun recordIssue(scope: String, error: Throwable) {
+        runCatching { store.appendIssue(IssueRecord(System.currentTimeMillis(), scope, IssueCodec.sanitize(error))) }
+    }
+
+    suspend fun clearIssueLog() = store.clearIssueLog()
 
     suspend fun clearCache() = store.clearCache()
 

@@ -9,7 +9,13 @@ import kotlinx.coroutines.launch
 
 internal fun PhotoViewModel.refreshWorkspace() {
     viewModelScope.launch {
-        runCatching { workspaceRepository.initialize() }
+        try {
+            workspaceRepository.initialize()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            repository.recordIssue("작업공간", e)
+        }
     }
 }
 
@@ -45,6 +51,7 @@ internal fun PhotoViewModel.copySelectionToWorkspace(photos: List<Photo>) {
                 message = "작업공간 복사를 취소했습니다."
             )
         } catch (e: Exception) {
+            repository.recordIssue("작업공간", e)
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
                 workspaceMessage = "작업공간 복사 실패: ${e.message}",
@@ -120,6 +127,7 @@ internal fun PhotoViewModel.importFolderToWorkspace(treeUri: Uri) {
                 message = "폴더 복사를 취소했습니다."
             )
         } catch (e: Exception) {
+            repository.recordIssue("작업공간", e)
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,
                 workspaceMessage = "폴더 복사 실패: ${e.message}",
@@ -200,6 +208,7 @@ internal fun PhotoViewModel.saveWorkspaceToOutputFolder(entries: List<WorkspaceE
                 message = "완료 폴더 저장을 취소했습니다."
             )
         } catch (e: Exception) {
+            repository.recordIssue("완료 폴더 저장", e)
             val done = _uiState.value.workspaceProgress
             _uiState.value = _uiState.value.copy(
                 copyingToWorkspace = false,

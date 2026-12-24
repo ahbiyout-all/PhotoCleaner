@@ -155,6 +155,10 @@ internal fun PhotoDialogs(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("정리 리포트 공유(CSV)") }
+                    OutlinedButton(
+                        onClick = { ui.showIssues = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("최근 오류 기록 보기 (${state.issueLog.size})") }
                     Text(
                         "필요한 항목만 초기화하세요. 원본 갤러리 사진은 직접 삭제하지 않습니다.",
                         style = MaterialTheme.typography.bodySmall
@@ -202,7 +206,8 @@ internal fun PhotoDialogs(
                             "• 스캔 캐시/설정/삭제 기록/휴지통·작업공간 인덱스는 앱 내부에 저장됩니다.\n" +
                             "• 휴지통/작업공간은 원본 보호를 위해 앱 내부 저장소에 복사본을 보관할 수 있습니다(앱 삭제 시 함께 삭제될 수 있음).\n" +
                             "• GIF는 Pictures/PhotoCleaner, MP4는 Movies/PhotoCleaner에 저장됩니다.\n" +
-                            "• 정리 리포트는 공유 시트로 내보내며, 사용자가 선택한 앱에 전달됩니다.\n" +
+                            "• 정리 리포트/오류 기록은 공유 시트로 내보내며, 사용자가 선택한 앱에 전달됩니다.\n" +
+                            "• 오류 기록(최근 50건, 경로/URI 마스킹)은 기기 내부에만 저장되며 언제든 비울 수 있습니다.\n" +
                             "• 클라우드 자동 백업은 사용하지 않습니다.\n\n" +
                             "Play 스토어 출시 전에는 개인정보처리방침/데이터 보안 문서를 실제 배포 내용에 맞게 최종 확인하세요.",
                             style = MaterialTheme.typography.bodySmall
@@ -216,4 +221,7 @@ internal fun PhotoDialogs(
         )
     }
 
+    if (ui.showIssues) {
+        IssueLogDialog(state, ui, vm, context)
+    }
 }
