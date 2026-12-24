@@ -23,12 +23,24 @@ import java.util.Locale
 internal fun formatIssueTime(time: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(time))
 
-internal fun formatIssueReport(context: Context, records: List<IssueRecord>): String = buildString {
-    appendLine(context.getString(R.string.issue_report_title))
-    appendLine(context.getString(R.string.issue_report_summary, records.size))
+internal fun formatIssueReport(context: Context, records: List<IssueRecord>): String = formatIssueReport(
+    records = records,
+    title = context.getString(R.string.issue_report_title),
+    summary = context.getString(R.string.issue_report_summary, records.size),
+    empty = context.getString(R.string.issue_report_empty)
+)
+
+internal fun formatIssueReport(
+    records: List<IssueRecord>,
+    title: String,
+    summary: String,
+    empty: String
+): String = buildString {
+    appendLine(title)
+    appendLine(summary)
     appendLine()
     if (records.isEmpty()) {
-        appendLine(context.getString(R.string.issue_report_empty))
+        appendLine(empty)
     } else {
         records.forEach { record ->
             appendLine("- ${formatIssueTime(record.time)} [${record.scope}] ${record.detail}")

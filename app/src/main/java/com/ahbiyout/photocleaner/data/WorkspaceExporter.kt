@@ -51,18 +51,6 @@ internal class WorkspaceExporter(context: Context) {
         saved
     }
 
-    private fun uniqueDisplayName(displayName: String, usedNames: MutableSet<String>): String {
-        if (usedNames.add(displayName)) return displayName
-        val nameWithoutExt = displayName.substringBeforeLast('.', displayName)
-        val ext = displayName.substringAfterLast('.', "")
-        var counter = 1
-        while (true) {
-            val candidate = if (ext.isEmpty()) "${nameWithoutExt}_$counter" else "${nameWithoutExt}_$counter.$ext"
-            if (usedNames.add(candidate)) return candidate
-            counter++
-        }
-    }
-
     private suspend fun saveCopyToOutputFolder(
         entry: WorkspaceEntry,
         dayFolder: String,
@@ -152,6 +140,19 @@ internal class WorkspaceExporter(context: Context) {
         }
     }
 
+}
+
+/** 같은 배치에서 중복된 파일 이름에 `_1`, `_2` 접미사를 붙여 충돌을 피합니다. */
+internal fun uniqueDisplayName(displayName: String, usedNames: MutableSet<String>): String {
+    if (usedNames.add(displayName)) return displayName
+    val nameWithoutExt = displayName.substringBeforeLast('.', displayName)
+    val ext = displayName.substringAfterLast('.', "")
+    var counter = 1
+    while (true) {
+        val candidate = if (ext.isEmpty()) "${nameWithoutExt}_$counter" else "${nameWithoutExt}_$counter.$ext"
+        if (usedNames.add(candidate)) return candidate
+        counter++
+    }
 }
 
 /** 큰 파일 복사 중에도 취소할 수 있도록 청크마다 취소 여부를 확인합니다. */
