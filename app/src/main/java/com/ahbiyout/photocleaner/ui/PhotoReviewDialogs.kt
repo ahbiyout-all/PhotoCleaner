@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
@@ -98,7 +99,7 @@ internal fun PhotoReviewDialog(
                                 }
                                 Text(meta, style = MaterialTheme.typography.bodySmall)
                                 if (best?.id == photo.id) {
-                                    Text("추천 유지", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                    Text(stringResource(R.string.label_keep_best), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
@@ -108,10 +109,10 @@ internal fun PhotoReviewDialog(
                         OutlinedButton(onClick = {
                             val b = vm.pickBestPhoto(group.items) ?: return@OutlinedButton
                             ui.selected = ui.selected + group.items.filter { it.id != b.id }
-                        }) { Text("추천만 남기고 선택") }
+                        }) { Text(stringResource(R.string.action_keep_best_only)) }
                         OutlinedButton(onClick = {
                             ui.selected = ui.selected - group.items.toSet()
-                        }) { Text("이 그룹 선택 해제") }
+                        }) { Text(stringResource(R.string.action_unselect_group)) }
                     }
                 }
             },
@@ -122,8 +123,8 @@ internal fun PhotoReviewDialog(
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { if (safeIndex > 0) ui.reviewGroupIndex = safeIndex - 1 }, enabled = safeIndex > 0) { Text("이전") }
-                    TextButton(onClick = { ui.showReview = false }) { Text("닫기") }
+                    TextButton(onClick = { if (safeIndex > 0) ui.reviewGroupIndex = safeIndex - 1 }, enabled = safeIndex > 0) { Text(stringResource(R.string.action_previous)) }
+                    TextButton(onClick = { ui.showReview = false }) { Text(stringResource(R.string.action_close)) }
                 }
             }
         )
@@ -138,7 +139,7 @@ internal fun PhotoSequenceDialog(
     if (ui.showSequences) {
         AlertDialog(
             onDismissRequest = { ui.showSequences = false },
-            title = { Text("연속 촬영 묶음 미리보기") },
+            title = { Text(stringResource(R.string.title_sequence_preview)) },
             text = {
                 LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                     itemsIndexed(ui.sequenceChoices, key = { index, _ -> index }) { index, sequence ->
@@ -170,7 +171,7 @@ internal fun PhotoSequenceDialog(
                                 TextButton(onClick = {
                                     ui.editingSequence = sequence
                                     ui.includedInEdit = sequence.toSet()
-                                }) { Text("편집") }
+                                }) { Text(stringResource(R.string.action_edit)) }
                             }
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -201,10 +202,10 @@ internal fun PhotoSequenceDialog(
                         vm.setShowAllPhotos(true)
                     },
                     enabled = ui.checkedSequences.isNotEmpty()
-                ) { Text("선택 묶음 합치기") }
+                ) { Text(stringResource(R.string.action_merge_sequences)) }
             },
             dismissButton = {
-                TextButton(onClick = { ui.showSequences = false }) { Text("닫기") }
+                TextButton(onClick = { ui.showSequences = false }) { Text(stringResource(R.string.action_close)) }
             }
         )
     }
@@ -218,7 +219,7 @@ internal fun PhotoSequenceEditDialog(
     ui.editingSequence?.let { sequence ->
         AlertDialog(
             onDismissRequest = { ui.editingSequence = null },
-            title = { Text("연속 사진 편집") },
+            title = { Text(stringResource(R.string.title_edit_sequence)) },
             text = {
                 Column {
                     Text(
@@ -274,8 +275,7 @@ internal fun PhotoSequenceEditDialog(
                                                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
                                                     modifier = Modifier.fillMaxSize()
                                                 ) {}
-                                                Text(
-                                                    "제외",
+                                                Text(stringResource(R.string.label_excluded),
                                                     color = MaterialTheme.colorScheme.error,
                                                     style = MaterialTheme.typography.labelLarge,
                                                     modifier = Modifier.align(Alignment.Center)
@@ -302,10 +302,10 @@ internal fun PhotoSequenceEditDialog(
                         vm.setShowAllPhotos(true)
                     },
                     enabled = ui.includedInEdit.isNotEmpty()
-                ) { Text("이 묶음 선택") }
+                ) { Text(stringResource(R.string.action_select_sequence)) }
             },
             dismissButton = {
-                TextButton(onClick = { ui.editingSequence = null }) { Text("취소") }
+                TextButton(onClick = { ui.editingSequence = null }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
@@ -215,7 +216,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("사진 정리 · 중복/EXIF") },
+                title = { Text(stringResource(R.string.app_title)) },
                 actions = {
                     TextButton(onClick = {
                         if (state.controlsExpanded) ui.advancedFiltersExpanded = false
@@ -268,7 +269,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
             if (state.needsRescan) {
                 Row(modifier = Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = { vm.scan() }, enabled = !state.scanning) {
-                        Text("지금 다시 스캔")
+                        Text(stringResource(R.string.action_rescan_now))
                     }
                 }
             }
@@ -281,7 +282,7 @@ fun PhotoScreen(vm: PhotoViewModel) {
                 )
                 Row(modifier = Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = { permissionLauncher.launch(permissions) }) {
-                        Text("접근 범위 변경/추가 선택")
+                        Text(stringResource(R.string.action_change_access))
                     }
                 }
             }

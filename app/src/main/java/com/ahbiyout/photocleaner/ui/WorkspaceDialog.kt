@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
@@ -121,11 +122,10 @@ internal fun WorkspaceDialog(
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("임시 작업공간", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { ui.showWorkspace = false }) { Text("닫기") }
+                    Text(stringResource(R.string.title_workspace), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { ui.showWorkspace = false }) { Text(stringResource(R.string.action_close)) }
                 }
-                Text(
-                    "원본은 그대로 두고 복사본으로 작업합니다. 항목 선택 후 GIF/MP4를 만들거나 완료 폴더로 저장할 수 있고, ⇈↑↓⇊로 순서를 조정할 수 있습니다.",
+                Text(stringResource(R.string.workspace_hint),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(8.dp))
@@ -137,25 +137,25 @@ internal fun WorkspaceDialog(
                     }
                     item {
                         OutlinedButton(onClick = { vm.copyAlbumToWorkspace() }, enabled = state.bucket != null && !state.copyingToWorkspace) {
-                            Text("현재 앨범 전체")
+                            Text(stringResource(R.string.action_copy_current_album))
                         }
                     }
                     item {
                         OutlinedButton(onClick = onPickFolder, enabled = !state.copyingToWorkspace) {
-                            Text("폴더 가져오기")
+                            Text(stringResource(R.string.action_import_folder))
                         }
                     }
                     item {
                         OutlinedButton(onClick = { vm.clearWorkspace(); ui.workspaceSelected = emptySet() }, enabled = workspaceEntriesRaw.isNotEmpty() && !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) {
-                            Text("비우기")
+                            Text(stringResource(R.string.action_empty))
                         }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    item { FilterChip(selected = ui.workspaceSort == "added", onClick = { ui.workspaceSort = "added" }, label = { Text("추가순") }) }
-                    item { FilterChip(selected = ui.workspaceSort == "name", onClick = { ui.workspaceSort = "name" }, label = { Text("이름순") }) }
-                    item { FilterChip(selected = ui.workspaceSort == "size", onClick = { ui.workspaceSort = "size" }, label = { Text("크기순") }) }
+                    item { FilterChip(selected = ui.workspaceSort == "added", onClick = { ui.workspaceSort = "added" }, label = { Text(stringResource(R.string.sort_added)) }) }
+                    item { FilterChip(selected = ui.workspaceSort == "name", onClick = { ui.workspaceSort = "name" }, label = { Text(stringResource(R.string.sort_name)) }) }
+                    item { FilterChip(selected = ui.workspaceSort == "size", onClick = { ui.workspaceSort = "size" }, label = { Text(stringResource(R.string.sort_size)) }) }
                     item { Text("${workspaceEntries.size}개 · ${formatBytes(workspaceEntries.sumOf { it.size })}" + if (selectedWorkspaceEntries.isNotEmpty()) " / 선택 ${selectedWorkspaceEntries.size}개" else "", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 10.dp)) }
                 }
                 if (workspaceEntriesRaw.any { it.mediaKind == "VIDEO" }) {
@@ -164,7 +164,7 @@ internal fun WorkspaceDialog(
                     val wsFormatSizes = wsVideos.groupBy { detectVideoFormat(it.mimeType, it.fileName) }
                         .mapValues { (_, list) -> list.sumOf { it.size } }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        item { Text("형식", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
+                        item { Text(stringResource(R.string.label_format), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
                         items(VideoFormatFilter.values().toList()) { format ->
                             val count = if (format == VideoFormatFilter.ALL) wsFormatCounts.values.sum() else wsFormatCounts[format] ?: 0
                             if (format == VideoFormatFilter.ALL || count > 0 || ui.workspaceFormatFilter == format) {
@@ -198,7 +198,7 @@ internal fun WorkspaceDialog(
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text("복사 중… ${state.workspaceProgress}/${state.workspaceTotal}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(top = 4.dp))
-                        TextButton(onClick = { vm.cancelWorkspaceCopy() }) { Text("복사 중지") }
+                        TextButton(onClick = { vm.cancelWorkspaceCopy() }) { Text(stringResource(R.string.action_cancel_copy)) }
                     }
                 }
                 state.workspaceMessage?.let {
@@ -218,10 +218,10 @@ internal fun WorkspaceDialog(
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         TextButton(onClick = { ui.workspaceSelected = workspaceEntries.map { it.id }.toSet() }) { Text(if (ui.workspaceFormatFilter != VideoFormatFilter.ALL) "보이는 항목 전체 선택" else "전체 선택") }
-                        TextButton(onClick = { ui.workspaceSelected = emptySet() }) { Text("선택 해제") }
+                        TextButton(onClick = { ui.workspaceSelected = emptySet() }) { Text(stringResource(R.string.action_clear_selection)) }
                         if (selectedWorkspaceEntries.isNotEmpty()) {
-                            TextButton(onClick = { vm.removeWorkspaceEntries(selectedWorkspaceEntries); ui.workspaceSelected = emptySet() }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("선택 제거") }
-                            TextButton(onClick = { vm.removeWorkspaceEntries(workspaceEntries.filter { it.id !in ui.workspaceSelected }) }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("선택만 남기기") }
+                            TextButton(onClick = { vm.removeWorkspaceEntries(selectedWorkspaceEntries); ui.workspaceSelected = emptySet() }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text(stringResource(R.string.action_remove_selected)) }
+                            TextButton(onClick = { vm.removeWorkspaceEntries(workspaceEntries.filter { it.id !in ui.workspaceSelected }) }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text(stringResource(R.string.action_keep_only_selected)) }
                         }
                     }
 
@@ -250,8 +250,8 @@ internal fun WorkspaceDialog(
                                         }
                                         Text(meta, style = MaterialTheme.typography.bodySmall)
                                         Row {
-                                            TextButton(onClick = { ui.workspacePreview = entry }) { Text("미리보기") }
-                                            TextButton(onClick = { vm.removeWorkspaceEntry(entry) }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text("제거") }
+                                            TextButton(onClick = { ui.workspacePreview = entry }) { Text(stringResource(R.string.action_preview)) }
+                                            TextButton(onClick = { vm.removeWorkspaceEntry(entry) }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo) { Text(stringResource(R.string.action_remove)) }
                                         }
                                     }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -271,9 +271,9 @@ internal fun WorkspaceDialog(
                         style = MaterialTheme.typography.bodySmall
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        Button(onClick = { vm.makeGif(targetWorkspaceEntries.map { it.toPhoto() }, preserveOrder = true) }, enabled = !state.makingGif && !state.makingVideo && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("GIF 만들기") }
-                        Button(onClick = { vm.makeMp4(targetWorkspaceEntries.map { it.toPhoto() }, preserveOrder = true) }, enabled = !state.makingVideo && !state.makingGif && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("MP4 만들기") }
-                        Button(onClick = { vm.saveWorkspaceToOutputFolder(targetWorkspaceEntries) }, enabled = !state.makingVideo && !state.makingGif && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("완료 폴더로 저장") }
+                        Button(onClick = { vm.makeGif(targetWorkspaceEntries.map { it.toPhoto() }, preserveOrder = true) }, enabled = !state.makingGif && !state.makingVideo && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_make_gif)) }
+                        Button(onClick = { vm.makeMp4(targetWorkspaceEntries.map { it.toPhoto() }, preserveOrder = true) }, enabled = !state.makingVideo && !state.makingGif && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_make_mp4)) }
+                        Button(onClick = { vm.saveWorkspaceToOutputFolder(targetWorkspaceEntries) }, enabled = !state.makingVideo && !state.makingGif && !state.copyingToWorkspace && targetWorkspaceEntries.isNotEmpty(), modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_save_to_output)) }
                     }
                     if (state.makingGif || state.makingVideo) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -283,7 +283,7 @@ internal fun WorkspaceDialog(
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(onClick = { vm.cancelCreation() }) { Text("중지") }
+                            TextButton(onClick = { vm.cancelCreation() }) { Text(stringResource(R.string.action_stop)) }
                         }
                     }
                 }

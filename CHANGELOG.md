@@ -12,6 +12,7 @@
 - 대용량 파일 분할: 연속 촬영/검토 다이얼로그(`PhotoReviewDialogs.kt`), 완료 폴더 저장(`WorkspaceExporter.kt`), MP4 인코더 선택(`Mp4EncoderSelector.kt`), 필터·정렬 전환 함수(`PhotoViewModelFilters.kt`)를 책임별 파일로 이동 (동작 변경 없음)
 - 의존성 버전 카탈로그(`gradle/libs.versions.toml`) 도입, GitHub Actions를 최신 메이저로 갱신(checkout v7, setup-java v6, setup-gradle v6, upload-artifact v7, action-gh-release v3)해 Node 20 deprecation 경고 제거
 - 오류 관측성: 스캔/휴지통/작업공간/완료 폴더 저장/GIF/MP4 실패 시 마스킹된 예외 요약을 기기 내부에 최근 50건 보관, 설정 화면에서 확인·공유·비우기 추가 (자동 전송 없음, 개인정보처리방침 갱신)
+- i18n 1단계: UI 레이어의 정적 `Text` 문구 86종을 `res/values/strings.xml` 리소스로 추출해 `stringResource`로 참조 (동적 템플릿·ViewModel 메시지는 다음 단계)
 
 ## 1.1.0 (2026-12-18)
 - 동영상 형식 필터/정렬: MP4·3GP·MKV·MOV·WebM·AVI·TS·WMV·기타, 형식순 정렬, 형식별 개수·용량 표시

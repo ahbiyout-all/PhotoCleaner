@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
@@ -125,7 +126,7 @@ internal fun PhotoModeControls(
                 enabled = !state.scanning && !state.movingToTrash && !state.copyingToWorkspace && visiblePhotos.isNotEmpty(),
                 modifier = Modifier.weight(1f)
             ) {
-                Text("연속 사진 찾기", maxLines = 1)
+                Text(stringResource(R.string.action_find_sequences), maxLines = 1)
             }
         }
 
@@ -169,14 +170,14 @@ internal fun PhotoModeControls(
                         ui.showSelectedOnly = false
                         vm.showAllPhotosMode()
                     },
-                    label = { Text("사진", style = MaterialTheme.typography.bodySmall) }
+                    label = { Text(stringResource(R.string.media_image), style = MaterialTheme.typography.bodySmall) }
                 )
             }
             item {
                 FilterChip(
                     selected = state.mediaFilter == MediaFilter.VIDEOS,
                     onClick = { ui.showSelectedOnly = false; vm.enterVideoCleanupMode() },
-                    label = { Text("동영상", style = MaterialTheme.typography.bodySmall) }
+                    label = { Text(stringResource(R.string.media_video), style = MaterialTheme.typography.bodySmall) }
                 )
             }
             item {
@@ -186,7 +187,7 @@ internal fun PhotoModeControls(
                         ui.showSelectedOnly = false
                         vm.showAllMediaMode()
                     },
-                    label = { Text("전체 미디어", style = MaterialTheme.typography.bodySmall) }
+                    label = { Text(stringResource(R.string.view_all_media), style = MaterialTheme.typography.bodySmall) }
                 )
             }
             item {
@@ -216,12 +217,12 @@ internal fun PhotoModeControls(
             }
             item {
                 TextButton(onClick = { ui.showReset = true }) {
-                    Text("초기화", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.action_reset), style = MaterialTheme.typography.bodySmall)
                 }
             }
             item {
                 TextButton(onClick = { ui.showPrivacy = true }) {
-                    Text("안내", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.action_info), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
@@ -102,11 +103,11 @@ internal fun PhotoPreviewDialog(
         Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("이전") }
+                    TextButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text(stringResource(R.string.action_previous)) }
                     Text("${index + 1}/${photos.size}", style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { if (index < photos.lastIndex) index++ }, enabled = index < photos.lastIndex) { Text("다음") }
+                    TextButton(onClick = { if (index < photos.lastIndex) index++ }, enabled = index < photos.lastIndex) { Text(stringResource(R.string.action_next)) }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { scale = 1f; offsetX = 0f; offsetY = 0f }) { Text("원본 크기") }
+                    TextButton(onClick = { scale = 1f; offsetX = 0f; offsetY = 0f }) { Text(stringResource(R.string.action_original_size)) }
                 }
                 Box(
                     modifier = Modifier
@@ -158,7 +159,7 @@ internal fun PhotoPreviewDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row {
-                    TextButton(onClick = onDismiss) { Text("닫기") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
                     TextButton(onClick = { onDelete(photo) }) {
                         Text("이 ${kindLabel} $deleteLabel", color = MaterialTheme.colorScheme.error)
                     }

@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
@@ -126,34 +127,34 @@ internal fun PhotoActionBars(
                     if (!state.showAllPhotos && visibleGroups.isNotEmpty()) {
                         item {
                             TextButton(onClick = { ui.selected = ui.selected + vm.recommendedToDeleteForVisibleGroups() }) {
-                                Text("추천 선택")
+                                Text(stringResource(R.string.action_select_recommended))
                             }
                         }
                         item {
                             TextButton(onClick = { ui.reviewGroupIndex = 0; ui.showReview = true }) {
-                                Text("검토 모드")
+                                Text(stringResource(R.string.action_review_mode))
                             }
                         }
                     }
                     if (state.allPhotos.any { it.mediaKind == MediaKind.VIDEO }) {
                         item {
                             TextButton(onClick = { ui.showSelectedOnly = false; vm.showVideoDuplicatesOnly() }) {
-                                Text("동영상 중복 보기")
+                                Text(stringResource(R.string.action_video_duplicates))
                             }
                         }
                         item {
                             TextButton(onClick = { ui.showSelectedOnly = false; vm.enterVideoCleanupMode() }) {
-                                Text("동영상 정리 모드")
+                                Text(stringResource(R.string.action_video_cleanup_mode))
                             }
                         }
                     }
                     if (ui.selected.isNotEmpty()) {
-                        item { TextButton(onClick = { ui.selected = emptySet(); ui.showSelectedOnly = false }) { Text("선택 해제") } }
+                        item { TextButton(onClick = { ui.selected = emptySet(); ui.showSelectedOnly = false }) { Text(stringResource(R.string.action_clear_selection)) } }
                         item {
                             FilterChip(
                                 selected = ui.showSelectedOnly,
                                 onClick = { ui.showSelectedOnly = !ui.showSelectedOnly },
-                                label = { Text("선택만 보기") }
+                                label = { Text(stringResource(R.string.filter_selected_only)) }
                             )
                         }
                     }
@@ -275,9 +276,9 @@ internal fun PhotoActionBars(
                         modifier = Modifier.weight(1f)
                     )
                     if (state.makingGif || state.makingVideo) {
-                        TextButton(onClick = { vm.cancelCreation() }) { Text("중지") }
+                        TextButton(onClick = { vm.cancelCreation() }) { Text(stringResource(R.string.action_stop)) }
                     } else if (state.copyingToWorkspace) {
-                        TextButton(onClick = { vm.cancelWorkspaceCopy() }) { Text("중지") }
+                        TextButton(onClick = { vm.cancelWorkspaceCopy() }) { Text(stringResource(R.string.action_stop)) }
                     }
                 }
             }

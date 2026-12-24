@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.ahbiyout.photocleaner.data.IssueRecord
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -45,7 +46,7 @@ internal fun IssueLogDialog(
     val records = state.issueLog
     AlertDialog(
         onDismissRequest = { ui.showIssues = false },
-        title = { Text("최근 오류 기록") },
+        title = { Text(stringResource(R.string.title_issue_log)) },
         text = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
@@ -56,7 +57,7 @@ internal fun IssueLogDialog(
                     )
                 }
                 if (records.isEmpty()) {
-                    item { Text("기록된 오류가 없습니다.", style = MaterialTheme.typography.bodySmall) }
+                    item { Text(stringResource(R.string.issue_log_empty), style = MaterialTheme.typography.bodySmall) }
                 }
                 items(records) { record ->
                     Column {
@@ -70,14 +71,14 @@ internal fun IssueLogDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { ui.showIssues = false }) { Text("닫기") }
+            TextButton(onClick = { ui.showIssues = false }) { Text(stringResource(R.string.action_close)) }
         },
         dismissButton = {
             Row {
                 TextButton(
                     onClick = { vm.clearIssueLog(); ui.showIssues = false },
                     enabled = records.isNotEmpty()
-                ) { Text("기록 비우기") }
+                ) { Text(stringResource(R.string.action_clear_issue_log)) }
                 TextButton(
                     onClick = {
                         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -88,7 +89,7 @@ internal fun IssueLogDialog(
                         context.startActivity(Intent.createChooser(intent, "오류 기록 공유"))
                     },
                     enabled = records.isNotEmpty()
-                ) { Text("공유") }
+                ) { Text(stringResource(R.string.action_share)) }
             }
         }
     )

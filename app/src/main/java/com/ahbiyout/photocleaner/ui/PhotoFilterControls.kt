@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
@@ -121,7 +122,7 @@ internal fun PhotoFilterControls(
     OutlinedTextField(
         value = state.query,
         onValueChange = { vm.setQuery(it) },
-        label = { Text("파일명 검색") },
+        label = { Text(stringResource(R.string.filter_search_filename)) },
         singleLine = true,
         modifier = Modifier
             .fillMaxWidth()
@@ -139,7 +140,7 @@ internal fun PhotoFilterControls(
                     ui.showSelectedOnly = false
                     vm.showGroupMode()
                 },
-                label = { Text("중복·유사 그룹") }
+                label = { Text(stringResource(R.string.filter_group)) }
             )
         }
         item {
@@ -149,7 +150,7 @@ internal fun PhotoFilterControls(
                     ui.showSelectedOnly = false
                     vm.showAllPhotosMode()
                 },
-                label = { Text("전체 사진") }
+                label = { Text(stringResource(R.string.view_all_photos)) }
             )
         }
         item {
@@ -159,7 +160,7 @@ internal fun PhotoFilterControls(
                     ui.showSelectedOnly = false
                     vm.showAllMediaMode()
                 },
-                label = { Text("전체 미디어") }
+                label = { Text(stringResource(R.string.view_all_media)) }
             )
         }
         if (state.allPhotos.any { it.mediaKind == MediaKind.VIDEO }) {
@@ -170,7 +171,7 @@ internal fun PhotoFilterControls(
                         ui.showSelectedOnly = false
                         vm.showAllVideosMode()
                     },
-                    label = { Text("전체 동영상") }
+                    label = { Text(stringResource(R.string.view_all_videos)) }
                 )
             }
         }
@@ -193,7 +194,7 @@ internal fun PhotoFilterControls(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        item { Text("기간", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
+        item { Text(stringResource(R.string.label_period), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
         items(DateFilter.values().toList()) { filter ->
             FilterChip(
                 selected = state.dateFilter == filter,
@@ -205,7 +206,7 @@ internal fun PhotoFilterControls(
             FilterChip(
                 selected = ui.showSelectedOnly,
                 onClick = { ui.showSelectedOnly = !ui.showSelectedOnly },
-                label = { Text("선택한 것만") }
+                label = { Text(stringResource(R.string.filter_selected_only_short)) }
             )
         }
         item {
@@ -232,14 +233,14 @@ internal fun PhotoFilterControls(
                     FilterChip(
                         selected = state.excludeScreenshots,
                         onClick = { vm.setExcludeScreenshots(!state.excludeScreenshots) },
-                        label = { Text("스크린샷 제외") }
+                        label = { Text(stringResource(R.string.filter_exclude_screenshots)) }
                     )
                 }
                 item {
                     FilterChip(
                         selected = state.screenshotsOnly,
                         onClick = { vm.setScreenshotsOnly(!state.screenshotsOnly) },
-                        label = { Text("스크린샷만") }
+                        label = { Text(stringResource(R.string.filter_screenshots_only)) }
                     )
                 }
                 item {
@@ -286,7 +287,7 @@ internal fun PhotoFilterControls(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    item { Text("형식", style = MaterialTheme.typography.labelLarge) }
+                    item { Text(stringResource(R.string.label_format), style = MaterialTheme.typography.labelLarge) }
                     items(VideoFormatFilter.values().toList()) { format ->
                         val count = if (format == VideoFormatFilter.ALL) {
                             formatCounts.values.sum()
@@ -337,7 +338,7 @@ internal fun PhotoFilterControls(
                     onDismissRequest = { ui.bucketExpanded = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("전체") },
+                        text = { Text(stringResource(R.string.filter_all)) },
                         onClick = { vm.setBucket(null); ui.bucketExpanded = false }
                     )
                     state.buckets.forEach { bucket ->
@@ -361,12 +362,12 @@ internal fun PhotoFilterControls(
         }
         item {
             TextButton(onClick = { ui.showReset = true }) {
-                Text("초기화")
+                Text(stringResource(R.string.action_reset))
             }
         }
         item {
             TextButton(onClick = { ui.showPrivacy = true }) {
-                Text("안내")
+                Text(stringResource(R.string.action_info))
             }
         }
     }

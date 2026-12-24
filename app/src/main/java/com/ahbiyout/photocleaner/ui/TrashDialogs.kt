@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
@@ -89,7 +90,7 @@ internal fun TrashDialogs(
     if (ui.showTrash) {
         AlertDialog(
             onDismissRequest = { ui.showTrash = false },
-            title = { Text("휴지통") },
+            title = { Text(stringResource(R.string.title_trash)) },
             text = {
                 Column {
                     Text(
@@ -99,7 +100,7 @@ internal fun TrashDialogs(
                     )
                     Spacer(Modifier.height(8.dp))
                     if (state.trashEntries.isEmpty()) {
-                        Text("휴지통이 비어 있습니다.")
+                        Text(stringResource(R.string.trash_empty))
                     } else {
                         LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                             items(state.trashEntries, key = { it.id }) { entry ->
@@ -131,9 +132,9 @@ internal fun TrashDialogs(
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                     }
-                                    TextButton(onClick = { vm.restoreTrash(entry) }) { Text("복원") }
+                                    TextButton(onClick = { vm.restoreTrash(entry) }) { Text(stringResource(R.string.action_restore)) }
                                     TextButton(onClick = { vm.deleteTrashPermanently(entry) }) {
-                                        Text("삭제", color = MaterialTheme.colorScheme.error)
+                                        Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             }
@@ -152,11 +153,11 @@ internal fun TrashDialogs(
                     onClick = { vm.emptyTrash() },
                     enabled = state.trashEntries.isNotEmpty()
                 ) {
-                    Text("휴지통 비우기", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.action_empty_trash), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { ui.showTrash = false }) { Text("닫기") }
+                TextButton(onClick = { ui.showTrash = false }) { Text(stringResource(R.string.action_close)) }
             }
         )
     }
@@ -164,7 +165,7 @@ internal fun TrashDialogs(
     if (ui.showLog) {
         AlertDialog(
             onDismissRequest = { ui.showLog = false },
-            title = { Text("삭제 기록") },
+            title = { Text(stringResource(R.string.title_delete_log)) },
             text = {
                 LazyColumn {
                     items(state.deleteLog) { record ->
@@ -177,10 +178,10 @@ internal fun TrashDialogs(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { vm.clearLog() }) { Text("기록 지우기") }
+                TextButton(onClick = { vm.clearLog() }) { Text(stringResource(R.string.action_clear_delete_log_dialog)) }
             },
             dismissButton = {
-                TextButton(onClick = { ui.showLog = false }) { Text("닫기") }
+                TextButton(onClick = { ui.showLog = false }) { Text(stringResource(R.string.action_close)) }
             }
         )
     }

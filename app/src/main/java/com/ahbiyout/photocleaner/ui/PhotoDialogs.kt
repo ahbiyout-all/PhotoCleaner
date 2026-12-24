@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
 import com.ahbiyout.photocleaner.data.Photo
@@ -54,7 +55,7 @@ internal fun PhotoDialogs(
             .joinToString(" · ") { (fmt, list) -> "${fmt.label} ${list.size}개 ${formatBytes(list.sumOf { it.size })}" }
         AlertDialog(
             onDismissRequest = { ui.confirmDelete = false },
-            title = { Text("휴지통으로 이동") },
+            title = { Text(stringResource(R.string.action_move_to_trash)) },
             text = {
                 Column {
                     Text(
@@ -77,11 +78,11 @@ internal fun PhotoDialogs(
                     ui.selected = emptySet()
                     ui.confirmDelete = false
                 }) {
-                    Text("휴지통으로 이동", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.action_move_to_trash), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { ui.confirmDelete = false }) { Text("취소") }
+                TextButton(onClick = { ui.confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
@@ -93,14 +94,14 @@ internal fun PhotoDialogs(
     if (ui.showReset) {
         AlertDialog(
             onDismissRequest = { ui.showReset = false },
-            title = { Text("설정 / 초기화") },
+            title = { Text(stringResource(R.string.title_settings_reset)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = state.includeVideos, onCheckedChange = { vm.setIncludeVideos(it) })
-                        Text("동영상 포함 스캔(실험)", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.settings_include_videos), style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("동영상은 정확한 중복(파일 해시) 중심으로 탐지됩니다.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_include_videos_hint), style = MaterialTheme.typography.bodySmall)
                     Text("유사도 임계값: ${state.similarityThreshold} (낮을수록 엄격)", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(3, 5, 8, 12).forEach { v ->
@@ -127,7 +128,7 @@ internal fun PhotoDialogs(
                     if (state.excludedBuckets.isNotEmpty()) {
                         Text("제외된 앨범: ${state.excludedBuckets.joinToString()}", style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = { vm.clearExcludedBuckets() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("제외 앨범 초기화")
+                            Text(stringResource(R.string.action_clear_excluded_buckets))
                         }
                     }
                     Spacer(Modifier.height(4.dp))
@@ -142,7 +143,7 @@ internal fun PhotoDialogs(
                             context.startActivity(Intent.createChooser(intent, "정리 리포트 공유"))
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("정리 리포트 공유(텍스트)") }
+                    ) { Text(stringResource(R.string.action_share_report_text)) }
                     OutlinedButton(
                         onClick = {
                             val csv = vm.buildCleanupCsv()
@@ -154,26 +155,25 @@ internal fun PhotoDialogs(
                             context.startActivity(Intent.createChooser(intent, "정리 리포트 공유(CSV)"))
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("정리 리포트 공유(CSV)") }
+                    ) { Text(stringResource(R.string.action_share_report_csv)) }
                     OutlinedButton(
                         onClick = { ui.showIssues = true },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("최근 오류 기록 보기 (${state.issueLog.size})") }
-                    Text(
-                        "필요한 항목만 초기화하세요. 원본 갤러리 사진은 직접 삭제하지 않습니다.",
+                    Text(stringResource(R.string.reset_hint),
                         style = MaterialTheme.typography.bodySmall
                     )
-                    OutlinedButton(onClick = { vm.resetFilters(); ui.showReset = false }, modifier = Modifier.fillMaxWidth()) { Text("필터/선택 초기화") }
-                    OutlinedButton(onClick = { vm.clearScanResults(); ui.showReset = false }, enabled = !state.scanning, modifier = Modifier.fillMaxWidth()) { Text("스캔 결과 지우기") }
-                    OutlinedButton(onClick = { vm.clearCache(); ui.showReset = false }, enabled = !state.scanning, modifier = Modifier.fillMaxWidth()) { Text("스캔 캐시 초기화") }
-                    OutlinedButton(onClick = { vm.clearLog(); ui.showReset = false }, modifier = Modifier.fillMaxWidth()) { Text("삭제 기록 초기화") }
-                    OutlinedButton(onClick = { vm.clearWorkspace(); ui.showReset = false }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo, modifier = Modifier.fillMaxWidth()) { Text("작업공간 비우기") }
-                    OutlinedButton(onClick = { vm.emptyTrash(); ui.showReset = false }, modifier = Modifier.fillMaxWidth()) { Text("휴지통 비우기") }
+                    OutlinedButton(onClick = { vm.resetFilters(); ui.showReset = false }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_reset_filters_selection)) }
+                    OutlinedButton(onClick = { vm.clearScanResults(); ui.showReset = false }, enabled = !state.scanning, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_clear_scan_results)) }
+                    OutlinedButton(onClick = { vm.clearCache(); ui.showReset = false }, enabled = !state.scanning, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_clear_cache)) }
+                    OutlinedButton(onClick = { vm.clearLog(); ui.showReset = false }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_clear_delete_log_settings)) }
+                    OutlinedButton(onClick = { vm.clearWorkspace(); ui.showReset = false }, enabled = !state.copyingToWorkspace && !state.makingGif && !state.makingVideo, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_clear_workspace)) }
+                    OutlinedButton(onClick = { vm.emptyTrash(); ui.showReset = false }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_empty_trash)) }
                 }
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { ui.showReset = false }) { Text("닫기") }
+                TextButton(onClick = { ui.showReset = false }) { Text(stringResource(R.string.action_close)) }
             }
         )
     }
@@ -195,7 +195,7 @@ internal fun PhotoDialogs(
         }
         AlertDialog(
             onDismissRequest = { ui.showPrivacy = false },
-            title = { Text("안내 (권한/저장)") },
+            title = { Text(stringResource(R.string.title_info_permissions)) },
             text = {
                 LazyColumn {
                     item {
@@ -216,7 +216,7 @@ internal fun PhotoDialogs(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { ui.showPrivacy = false }) { Text("확인") }
+                TextButton(onClick = { ui.showPrivacy = false }) { Text(stringResource(R.string.action_confirm)) }
             }
         )
     }

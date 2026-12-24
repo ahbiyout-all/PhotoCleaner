@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
@@ -106,15 +107,14 @@ internal fun ColumnScope.PhotoListContent(
                             },
                             style = MaterialTheme.typography.titleMedium
                         )
-                        Text(
-                            "항목을 눌러 선택 · ⓘ 버튼으로 크게 보기",
+                        Text(stringResource(R.string.workspace_select_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
                         if (hasActiveFilters && !ui.showSelectedOnly) {
                             TextButton(onClick = { vm.clearFiltersForAllView() }) {
-                                Text("필터 모두 해제")
+                                Text(stringResource(R.string.action_clear_filters))
                             }
                         }
                     }
@@ -251,7 +251,7 @@ internal fun GroupCard(
             val visibleItems = if (expanded) group.items else group.items.take(30)
             if (best != null && group.items.size > 1) {
                 TextButton(onClick = { onSelectOthers(group.items - best) }) {
-                    Text("추천 1장 유지하고 나머지 선택")
+                    Text(stringResource(R.string.action_keep_best_select_rest))
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -308,8 +308,7 @@ internal fun GroupCard(
                                     color = MaterialTheme.colorScheme.tertiaryContainer,
                                     modifier = Modifier.align(Alignment.TopStart)
                                 ) {
-                                    Text(
-                                        "유지추천",
+                                    Text(stringResource(R.string.label_keep_recommended),
                                         style = MaterialTheme.typography.labelSmall,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                                     )
