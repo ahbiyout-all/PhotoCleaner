@@ -9,6 +9,7 @@
 - UI 단순화: 상단 컨트롤을 기본 접힘으로 바꾸고 펼침/접힘 선택을 저장, 순환 칩(정렬·선명도·크기·미디어)을 현재값 드롭다운으로 교체, 스크린샷·선명도·크기·형식 필터를 `필터` 버튼 뒤 고급 영역으로 이동
 - 빌드 위생: Gradle wrapper 8.11.1 정렬, CI lint 게이트 추가, `collectAsStateWithLifecycle` 적용, 널 단언(`!!`) 정리, 스캔 워커 수 기기 코어 기반 조정, 저장소 DI를 `PhotoCleanerApp`으로 중앙화, 완료 폴더 중복 이름(`_1`, `_2`) 처리, 작업공간 재정렬 버튼 접근성 라벨 추가
 - 해시 캐시를 DataStore(Preferences)에서 전용 파일(`hash_cache.bin`, 임시 파일 교체 방식)로 분리하고, 기존 DataStore 캐시는 한 번만 자동 이전
+- 대용량 파일 분할: 연속 촬영/검토 다이얼로그(`PhotoReviewDialogs.kt`), 완료 폴더 저장(`WorkspaceExporter.kt`), MP4 인코더 선택(`Mp4EncoderSelector.kt`), 필터·정렬 전환 함수(`PhotoViewModelFilters.kt`)를 책임별 파일로 이동 (동작 변경 없음)
 
 ## 1.1.0 (2026-12-18)
 - 동영상 형식 필터/정렬: MP4·3GP·MKV·MOV·WebM·AVI·TS·WMV·기타, 형식순 정렬, 형식별 개수·용량 표시

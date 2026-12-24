@@ -1,8 +1,6 @@
 package com.ahbiyout.photocleaner.ui
 
 import android.content.IntentSender
-import android.net.Uri
-import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ahbiyout.photocleaner.data.DeleteRecord
@@ -18,8 +16,6 @@ import com.ahbiyout.photocleaner.data.TrashRepository
 import com.ahbiyout.photocleaner.data.WorkspaceEntry
 import com.ahbiyout.photocleaner.data.WorkspaceRepository
 import com.ahbiyout.photocleaner.data.VideoFormatFilter
-import com.ahbiyout.photocleaner.data.videoFormatOf
-import com.ahbiyout.photocleaner.data.videoFormatSortKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -213,121 +209,6 @@ class PhotoViewModel(
     }
 
     suspend fun exifFor(photo: Photo): ExifInfo = repository.exifFor(photo.uri)
-
-    fun setQuery(value: String) {
-        _uiState.value = _uiState.value.copy(query = value)
-    }
-
-    fun setSort(mode: SortMode) {
-        _uiState.value = _uiState.value.copy(sort = mode)
-    }
-
-    fun setExcludeScreenshots(value: Boolean) {
-        _uiState.value = _uiState.value.copy(
-            excludeScreenshots = value,
-            screenshotsOnly = if (value) false else _uiState.value.screenshotsOnly
-        )
-    }
-
-    fun setScreenshotsOnly(value: Boolean) {
-        _uiState.value = _uiState.value.copy(
-            screenshotsOnly = value,
-            excludeScreenshots = if (value) false else _uiState.value.excludeScreenshots
-        )
-    }
-
-    fun setShowAllPhotos(value: Boolean) {
-        _uiState.value = _uiState.value.copy(showAllPhotos = value)
-    }
-
-    fun setBlurMode(value: BlurMode) {
-        _uiState.value = _uiState.value.copy(blurMode = value)
-    }
-
-    fun setMediaFilter(value: MediaFilter) {
-        val s = _uiState.value
-        _uiState.value = s.copy(
-            mediaFilter = value,
-            screenshotsOnly = if (value == MediaFilter.VIDEOS) false else s.screenshotsOnly,
-            videoFormatFilter = if (value == MediaFilter.PHOTOS) VideoFormatFilter.ALL else s.videoFormatFilter,
-            sort = if (
-                (value != MediaFilter.VIDEOS && s.sort == SortMode.DURATION_DESC) ||
-                (value == MediaFilter.PHOTOS && s.sort == SortMode.FORMAT_ASC)
-            ) {
-                SortMode.DATE_DESC
-            } else {
-                s.sort
-            }
-        )
-    }
-
-    fun showAllPhotosMode() {
-        val s = _uiState.value
-        _uiState.value = s.copy(
-            showAllPhotos = true,
-            mediaFilter = MediaFilter.PHOTOS,
-            sort = if (s.sort == SortMode.DURATION_DESC || s.sort == SortMode.FORMAT_ASC) SortMode.DATE_DESC else s.sort
-        )
-    }
-
-    fun showAllMediaMode() {
-        val s = _uiState.value
-        _uiState.value = s.copy(
-            showAllPhotos = true,
-            mediaFilter = MediaFilter.ALL,
-            sort = if (s.sort == SortMode.DURATION_DESC) SortMode.DATE_DESC else s.sort
-        )
-    }
-
-    fun showAllVideosMode() {
-        _uiState.value = _uiState.value.copy(
-            showAllPhotos = true,
-            mediaFilter = MediaFilter.VIDEOS,
-            screenshotsOnly = false,
-            sort = SortMode.DURATION_DESC,
-            blurMode = BlurMode.ALL
-        )
-    }
-
-    fun showGroupMode() {
-        _uiState.value = _uiState.value.copy(showAllPhotos = false)
-    }
-
-    fun clearFiltersForAllView() {
-        _uiState.value = _uiState.value.copy(
-            query = "",
-            sort = SortMode.DATE_DESC,
-            groupFilter = GroupFilter.ALL,
-            dateFilter = DateFilter.ALL,
-            sizeFilter = SizeFilter.ALL,
-            excludeScreenshots = false,
-            screenshotsOnly = false,
-            videoFormatFilter = VideoFormatFilter.ALL,
-            blurMode = BlurMode.ALL,
-            bucket = null,
-            message = "필터를 해제했습니다."
-        )
-    }
-
-    fun showVideoDuplicatesOnly() {
-        _uiState.value = _uiState.value.copy(
-            mediaFilter = MediaFilter.VIDEOS,
-            screenshotsOnly = false,
-            showAllPhotos = false,
-            groupFilter = GroupFilter.ALL
-        )
-    }
-
-    fun enterVideoCleanupMode() {
-        _uiState.value = _uiState.value.copy(
-            mediaFilter = MediaFilter.VIDEOS,
-            screenshotsOnly = false,
-            showAllPhotos = false,
-            groupFilter = GroupFilter.ALL,
-            sort = SortMode.DURATION_DESC,
-            blurMode = BlurMode.ALL
-        )
-    }
 
     fun setControlsExpanded(value: Boolean) {
         // 토글은 즉시 반영하고, 선택은 다음 실행에도 유지되도록 저장합니다.
