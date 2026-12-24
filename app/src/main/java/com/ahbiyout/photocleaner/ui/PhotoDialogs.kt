@@ -28,6 +28,7 @@ import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.MediaKind
 import com.ahbiyout.photocleaner.data.Photo
 import com.ahbiyout.photocleaner.data.videoFormatOf
+import com.ahbiyout.photocleaner.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

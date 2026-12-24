@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.ahbiyout.photocleaner.data.IssueRecord
+import com.ahbiyout.photocleaner.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

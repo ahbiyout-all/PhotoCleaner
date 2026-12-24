@@ -76,6 +76,7 @@ import com.ahbiyout.photocleaner.data.WorkspaceEntry
 import com.ahbiyout.photocleaner.data.VideoFormatFilter
 import com.ahbiyout.photocleaner.data.videoFormatOf
 import com.ahbiyout.photocleaner.data.detectVideoFormat
+import com.ahbiyout.photocleaner.R
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
