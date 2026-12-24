@@ -61,6 +61,7 @@ android {
     }
     testOptions {
         unitTests.returnDefaultValues = true
+        unitTests.includeAndroidResources = true
     }
 }
 
@@ -84,6 +85,11 @@ dependencies {
     implementation libs.coilCompose
     implementation libs.coroutinesAndroid
 
+    testImplementation composeBom
     testImplementation libs.junit
     testImplementation libs.coroutinesTest
+    testImplementation libs.composeUiTestJunit4
+    testImplementation libs.androidxTestCore
+    testImplementation libs.androidxTestExtJunit
+    testImplementation libs.robolectric
 }

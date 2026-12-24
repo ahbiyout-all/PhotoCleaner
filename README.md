@@ -75,10 +75,10 @@ bash push_to_github.sh
 ## 테스트
 
 ```bash
-./gradlew test      # JVM 단위 테스트: 해시/그룹핑/캐시/형식/오류 기록/리포트/필터 상태/내보내기 이름
+./gradlew test      # JVM 단위 테스트 + Robolectric Compose UI 스모크 테스트
 ```
 
-Android 클래스 없이 검증할 수 있도록 `Grouping`·필터 상태 전환·오류 리포트 포맷·완료 폴더 이름 할당은 순수 함수로 분리되어 있습니다.
+Android 클래스 없이 검증할 수 있도록 `Grouping`·필터 상태 전환·오류 리포트 포맷·완료 폴더 이름 할당은 순수 함수로 분리되어 있습니다. `MainActivitySmokeTest`는 Robolectric으로 실제 Compose 화면의 상단 바·스캔 버튼·메뉴 펼침/접힘을 검증합니다.
 
 ## 권한
 
