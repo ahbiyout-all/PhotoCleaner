@@ -68,9 +68,13 @@ class PhotoViewModelFiltersTest {
         assertTrue(only.screenshotsOnly)
         assertFalse(only.excludeScreenshots)
 
-        val off = only.withExcludeScreenshots(false)
-        assertFalse(off.excludeScreenshots)
-        assertFalse(off.screenshotsOnly)
+        val excludeOff = excluded.withExcludeScreenshots(false)
+        assertFalse(excludeOff.excludeScreenshots)
+        assertFalse(excludeOff.screenshotsOnly)
+
+        val onlyStill = only.withExcludeScreenshots(false)
+        assertFalse(onlyStill.excludeScreenshots)
+        assertTrue(onlyStill.screenshotsOnly)
     }
 
     @Test
