@@ -65,6 +65,27 @@ android {
     }
 }
 
+configurations {
+    // Robolectric이 테스트 실행 중 Maven Central에서 직접 내려받지 않도록 SDK jar를 Gradle로 미리 받습니다.
+    robolectricSdk {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
+}
+
+def robolectricSdkDir = layout.buildDirectory.dir('robolectric-sdks')
+
+tasks.register('prepareRobolectricSdk', Sync) {
+    from configurations.robolectricSdk
+    into robolectricSdkDir
+}
+
+tasks.withType(Test).configureEach {
+    dependsOn tasks.named('prepareRobolectricSdk')
+    systemProperty 'robolectric.dependency.dir', robolectricSdkDir.get().asFile.absolutePath
+}
+
 dependencies {
     def composeBom = platform(libs.composeBom)
     implementation composeBom
@@ -92,4 +113,5 @@ dependencies {
     testImplementation libs.androidxTestCore
     testImplementation libs.androidxTestExtJunit
     testImplementation libs.robolectric
+    robolectricSdk 'org.robolectric:android-all-instrumented:14-robolectric-10818077-i7'
 }
