@@ -24,7 +24,7 @@
 - 메타데이터 수정·삭제 기능 추가: 미리보기에서 사진(JPEG/PNG/WebP)의 촬영일·설명·카메라 모델을 수정하거나 GPS 포함 전체 메타데이터를 삭제하고 `Pictures/PhotoCleaner`에 새 사본 저장, 동영상(MP4/MOV/M4V)의 촬영일·제목 수정 또는 전체 메타데이터 삭제 후 `Movies/PhotoCleaner`에 새 사본 저장 (원본 유지, 중복 이름 `_1`/`_2`, 처리 중 취소·임시 파일 정리, 저장 결과 재읽기 검증, 실패 시 오류 기록)
 - 메타데이터 개인정보 정합성: 사진 컨테이너에서 EXIF/GPS/XMP/IPTC/주석 제거 후 입력한 필드만 기록하고, 동영상은 `udta`/`meta`·XMP uuid 제거와 `mvhd`/`tkhd`/`mdhd` 시각 초기화 및 `stco`/`co64` 청크 오프셋 보정. 개인정보처리방침·README 갱신
 - 테스트 추가: 촬영일/MP4 epoch 변환, JPEG/PNG/WebP 메타데이터 제거, MP4/MOV 제목·촬영일 수정/삭제와 moov 크기 변경 시 청크 오프셋 보정
-- CI 안정화: Robolectric이 테스트 실행 중 Maven Central에서 SDK jar를 직접 내려받지 않도록 `android-all-instrumented`를 Gradle 의존성으로 받아 실제 jar 경로를 담은 `robolectric-deps.properties`를 생성하고 `robolectric.offline=true`로 실행하며, Gradle 저장소에 Google Maven Central 미러를 우선 추가해 429 오류 회피
+- CI 안정화: Robolectric이 테스트 실행 중 Maven Central에서 SDK jar를 직접 내려받지 않도록 테스트 실행 SDK(34)와 컴파일 기준 SDK(35)의 `android-all-instrumented` jar를 Gradle 의존성으로 받아 실제 경로를 담은 `robolectric-deps.properties`를 생성하고 `robolectric.offline=true`로 실행하며, Gradle 저장소에 Google Maven Central 미러를 우선 추가해 429 오류 회피
 
 ## 1.1.0 (2026-12-18)
 - 동영상 형식 필터/정렬: MP4·3GP·MKV·MOV·WebM·AVI·TS·WMV·기타, 형식순 정렬, 형식별 개수·용량 표시
