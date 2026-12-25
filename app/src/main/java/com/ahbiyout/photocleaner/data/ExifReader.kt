@@ -5,6 +5,21 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 
 object ExifReader {
+    fun readEditable(resolver: ContentResolver, uri: Uri): MetadataFields = try {
+        resolver.openInputStream(uri)?.use { stream ->
+            val exif = ExifInterface(stream)
+            val date = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+                ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
+            MetadataFields(
+                dateTime = MetadataDate.fromExif(date),
+                description = exif.getAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION).orEmpty(),
+                cameraModel = exif.getAttribute(ExifInterface.TAG_MODEL).orEmpty()
+            )
+        } ?: MetadataFields()
+    } catch (e: Exception) {
+        MetadataFields()
+    }
+
     fun read(resolver: ContentResolver, uri: Uri): ExifInfo = try {
         resolver.openInputStream(uri)?.use { stream ->
             val exif = ExifInterface(stream)

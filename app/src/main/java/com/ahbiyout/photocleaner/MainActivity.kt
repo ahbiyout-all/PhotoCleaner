@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return PhotoViewModel(app.photoRepository, app.gifCreator, app.mp4Creator, app.trashRepository, app.workspaceRepository, app.applicationContext) as T
+                return PhotoViewModel(app.photoRepository, app.gifCreator, app.mp4Creator, app.trashRepository, app.workspaceRepository, app.metadataEditor, app.applicationContext) as T
             }
         }
         val vm = ViewModelProvider(this, factory)[PhotoViewModel::class.java]

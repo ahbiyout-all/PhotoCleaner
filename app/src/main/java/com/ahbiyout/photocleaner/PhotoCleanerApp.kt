@@ -2,6 +2,7 @@ package com.ahbiyout.photocleaner
 
 import android.app.Application
 import com.ahbiyout.photocleaner.data.GifCreator
+import com.ahbiyout.photocleaner.data.MetadataEditor
 import com.ahbiyout.photocleaner.data.Mp4Creator
 import com.ahbiyout.photocleaner.data.PhotoRepository
 import com.ahbiyout.photocleaner.data.PhotoStore
@@ -21,4 +22,5 @@ class PhotoCleanerApp : Application() {
     val workspaceRepository: WorkspaceRepository by lazy { WorkspaceRepository(this) }
     val gifCreator: GifCreator by lazy { GifCreator(this) }
     val mp4Creator: Mp4Creator by lazy { Mp4Creator(this) }
+    val metadataEditor: MetadataEditor by lazy { MetadataEditor(this) }
 }

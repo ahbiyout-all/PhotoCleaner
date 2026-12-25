@@ -100,6 +100,7 @@ internal fun PhotoPreviewDialog(
     var scale by remember(photo.id) { mutableStateOf(1f) }
     var offsetX by remember(photo.id) { mutableStateOf(0f) }
     var offsetY by remember(photo.id) { mutableStateOf(0f) }
+    var showMetadata by remember(photo.id) { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
@@ -161,13 +162,26 @@ internal fun PhotoPreviewDialog(
                     Text(stringResource(R.string.preview_blur_score, photo.blurScore), style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(8.dp))
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+                    TextButton(onClick = { showMetadata = true }) {
+                        Text(stringResource(R.string.preview_metadata_action))
+                    }
+                }
+                Row {
                     TextButton(onClick = { onDelete(photo) }) {
                         Text(stringResource(R.string.preview_delete_action, kindLabel, resolvedDeleteLabel), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         }
+    }
+
+    if (showMetadata) {
+        MetadataEditorDialog(
+            photo = photo,
+            vm = vm,
+            onDismiss = { showMetadata = false }
+        )
     }
 }

@@ -12,6 +12,7 @@ import com.ahbiyout.photocleaner.data.Grouping
 import com.ahbiyout.photocleaner.data.IssueRecord
 import com.ahbiyout.photocleaner.data.Mp4Creator
 import com.ahbiyout.photocleaner.data.MediaKind
+import com.ahbiyout.photocleaner.data.MetadataEditor
 import com.ahbiyout.photocleaner.data.Photo
 import com.ahbiyout.photocleaner.data.PhotoRepository
 import com.ahbiyout.photocleaner.data.TrashEntry
@@ -35,6 +36,7 @@ class PhotoViewModel(
     internal val mp4Creator: Mp4Creator,
     internal val trashRepository: TrashRepository,
     internal val workspaceRepository: WorkspaceRepository,
+    internal val metadataEditor: MetadataEditor,
     internal val context: Context
 ) : ViewModel() {
 
@@ -78,6 +80,10 @@ class PhotoViewModel(
         val workspaceTotal: Int = 0,
         val workspaceReady: Int = 0,
         val workspaceMessage: String? = null,
+        val metadataBusy: Boolean = false,
+        val metadataProgress: Int = 0,
+        val metadataTotal: Int = 0,
+        val metadataReady: Int = 0,
         val resetSignal: Int = 0,
         val similarityThreshold: Int = 5,
         val trashRetentionDays: Int = 30,
@@ -102,6 +108,7 @@ class PhotoViewModel(
     private var scanJob: Job? = null
     internal var workspaceCopyJob: Job? = null
     internal var creationJob: Job? = null
+    internal var metadataJob: Job? = null
 
     init {
         viewModelScope.launch {

@@ -35,3 +35,4 @@
 - 삭제: MediaStore 시스템 확인/흐름 사용
 - 휴지통/작업공간: 앱 내부 저장소에 복사본/인덱스 저장
 - 생성물: GIF(`Pictures/PhotoCleaner`), MP4(`Movies/PhotoCleaner`)
+- 메타데이터 수정·삭제: 원본 유지, 사진(JPEG/PNG/WebP)은 `Pictures/PhotoCleaner`, 동영상(MP4/MOV/M4V)은 `Movies/PhotoCleaner`에 새 사본 저장. 전체 삭제 시 GPS 포함 메타데이터 제거, 수정 시에도 GPS/XMP 제거
