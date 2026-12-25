@@ -67,7 +67,13 @@ android {
 
 configurations {
     // Robolectric이 테스트 실행 중 Maven Central에서 직접 내려받지 않도록 SDK jar를 Gradle로 미리 받습니다.
-    robolectricSdk {
+    // 같은 group:artifact의 다른 버전은 한 configuration에서 충돌 해소로 하나만 남으므로 버전별로 따로 받습니다.
+    robolectricSdk14 {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
+    robolectricSdk15 {
         canBeConsumed = false
         canBeResolved = true
         transitive = false
@@ -76,22 +82,22 @@ configurations {
 
 // Robolectric은 테스트 실행 SDK(34)뿐 아니라 컴파일 기준 SDK로 지원 가능한 최신 SDK(35)의 jar도 함께 요구합니다.
 def robolectricSdkCoordinates = [
-    'org.robolectric:android-all-instrumented:14-robolectric-10818077-i7',
-    'org.robolectric:android-all-instrumented:15-robolectric-12650502-i7',
+    robolectricSdk14: 'org.robolectric:android-all-instrumented:14-robolectric-10818077-i7',
+    robolectricSdk15: 'org.robolectric:android-all-instrumented:15-robolectric-12650502-i7',
 ]
 def robolectricDepsFile = layout.buildDirectory.file('robolectric-deps.properties')
 
 // Robolectric의 PropertiesDependencyResolver가 읽는 파일에 실제로 내려받은 jar의 절대 경로를 기록합니다.
 // 디렉터리 이름 규칙에 의존하지 않아 SDK jar 위치가 달라도 항상 찾을 수 있습니다.
 tasks.register('prepareRobolectricSdk') {
-    inputs.files(configurations.robolectricSdk)
+    inputs.files(robolectricSdkCoordinates.keySet().collect { configurations.getByName(it) })
     outputs.file(robolectricDepsFile)
     doLast {
-        def sdkFiles = configurations.robolectricSdk.files
         def props = new Properties()
-        robolectricSdkCoordinates.each { coordinate ->
+        robolectricSdkCoordinates.each { configName, coordinate ->
             def parts = coordinate.split(':')
             def expectedName = "${parts[1]}-${parts[2]}.jar"
+            def sdkFiles = configurations.getByName(configName).files
             def jar = sdkFiles.find { it.name == expectedName }
             if (jar == null || !jar.isFile()) {
                 throw new GradleException("Robolectric SDK jar ${expectedName} not found in ${sdkFiles}")
@@ -137,5 +143,5 @@ dependencies {
     testImplementation libs.androidxTestCore
     testImplementation libs.androidxTestExtJunit
     testImplementation libs.robolectric
-    robolectricSdkCoordinates.each { add('robolectricSdk', it) }
+    robolectricSdkCoordinates.each { configName, coordinate -> add(configName, coordinate) }
 }
