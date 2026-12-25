@@ -47,6 +47,18 @@ jobs:
           fi
           exit $status
 
+      - name: Print unit test failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
+              for case in ET.parse(path).getroot().iter('testcase'):
+                  for failure in list(case.findall('failure')) + list(case.findall('error')):
+                      msg = ' '.join((failure.attrib.get('message') or '').split())[:450]
+                      print(f"::error::{case.attrib.get('classname', '')}.{case.attrib.get('name', '')}: {msg}")
+          PY
+
       - name: Upload test report on failure
         if: failure()
         uses: actions/upload-artifact@v7
